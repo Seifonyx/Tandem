@@ -63,6 +63,10 @@ struct LCAppSettingsView: View {
                         .foregroundColor(.gray)
                         .multilineTextAlignment(.trailing)
                 }
+                Toggle("td.updates.ignore".loc, isOn: Binding(
+                    get: { model.appInfo.ignoresUpdates },
+                    set: { model.appInfo.ignoresUpdates = $0; model.objectWillChange.send() }
+                ))
                 if !model.uiIsShared {
                     Menu {
                         Picker(selection: $model.uiTweakFolder , label: Text("")) {

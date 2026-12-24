@@ -50,6 +50,9 @@ typedef NS_ENUM(NSInteger, MultitaskSpecified){
 @property NSDate* lastLaunched;
 @property NSDate* installationDate;
 @property NSString* remark;
+/// The source this app was installed from (UpdateOrigin). Nil when it came from a file or a link.
+@property NSDictionary<NSString*, NSString*>* updateOrigin;
+@property bool ignoresUpdates;
 @property bool is32bit;
 @property(readonly) bool is32bitEmulator;
 @property UIColor* cachedColor;

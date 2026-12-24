@@ -692,11 +692,15 @@ struct LCSourcesView: View {
             errorMessage = "lc.sources.error.missingDownload".loc
             return
         }
+        // remembered with the app, so its updates come from the same place
+        let origin = viewModel.sources.first { $0.source?.apps.contains(app) == true }.flatMap { item in
+            app.latestVersion.map { UpdateOrigin(source: item.url.absoluteString, name: app.name, version: $0.version) }
+        }
         withAnimation {
             DataManager.shared.model.selectedTab = .apps
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            NotificationCenter.default.post(name: NSNotification.InstallAppNotification, object: ["url": downloadURL])
+            NotificationCenter.default.post(name: NSNotification.InstallAppNotification, object: ["url": downloadURL, "origin": origin as Any])
         }
 
 

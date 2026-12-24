@@ -5,7 +5,7 @@ Tandem opens several iPhone apps at once, each filling the screen, and switches 
 It is a fork of [LiveContainer](https://github.com/LiveContainer/LiveContainer) by the LiveContainer team, who made everything that runs the apps. Tandem adds:
 
 - **Full screen multitasking.** A small handle on the edge of the screen slides to the app used before. Tapping it shows every open app.
-- **Automatic updates** for the apps inside it. Not made yet.
+- **Automatic updates** for the apps inside it, from the AltStore sources added to Tandem.
 
 Tandem has LiveContainer's bundle ID, so it installs in its place and the apps in it stay. To go back, install LiveContainer's own build the same way.
 

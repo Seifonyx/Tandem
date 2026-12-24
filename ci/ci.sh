@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds Tandem and tests it on one Mac.
-#     bash ci/ci.sh yes   the switching rules, the iPhone build (Tandem.ipa) and the switching itself on a simulator
-#     bash ci/ci.sh no    the switching rules and the iPhone build (tested already, or [quick])
+#     bash ci/ci.sh yes   the rules, the iPhone build (Tandem.ipa) and the switching itself on a simulator
+#     bash ci/ci.sh no    the rules and the iPhone build (tested already, or [quick])
 # Each check prints "<name> checks: X of Y right -- PASS" (or FAIL); those lines, and any build errors, go to
 # build/out/results/summary.txt. Exits 1 if anything failed.
 #
@@ -29,16 +29,16 @@ finish() {
     step "done"; echo; cat "$RES/summary.txt"; exit $failed
 }
 
-# 1. The switching rules: seconds, so a broken rule shows first.
-step "switching rules"
-if limit 120 swiftc -o "$RES/stage-logic" LiveContainerSwiftUI/MultitaskSupport/Stage/StageLogic.swift ci/tests/main.swift > "$RES/logic-build.txt" 2>&1; then
-    limit 30 "$RES/stage-logic" | tee "$RES/logic.txt"
-    grep "checks: " "$RES/logic.txt" >> "$RES/summary.txt" || say "switching rules checks: no result -- FAIL"
+# 1. The rules: seconds, so a broken rule shows first.
+step "rules"
+if limit 120 swiftc -o "$RES/rules-check" LiveContainerSwiftUI/MultitaskSupport/Stage/StageLogic.swift LiveContainerSwiftUI/Updates/UpdateRules.swift ci/tests/main.swift > "$RES/logic-build.txt" 2>&1; then
+    limit 30 "$RES/rules-check" | tee "$RES/logic.txt"
+    grep "checks: " "$RES/logic.txt" >> "$RES/summary.txt" || say "rules checks: no result -- FAIL"
     grep "^  wrong" "$RES/logic.txt" >> "$RES/summary.txt"
 else
-    say "switching rules checks: did not build -- FAIL"; errors "$RES/logic-build.txt" | tee -a "$RES/summary.txt"
+    say "rules checks: did not build -- FAIL"; errors "$RES/logic-build.txt" | tee -a "$RES/summary.txt"
 fi
-rm -f "$RES/stage-logic"
+rm -f "$RES/rules-check"
 
 # 2. Files dated by their last commit, so Xcode recompiles only what changed since the build it kept.
 step "dating files"

@@ -23,6 +23,17 @@ apps open at once, each full screen, with switching the apps never notice; and a
   switch (likely cause, read from the code; not proven on the phone yet).
 - Reading an app's screen, drawing its status bar colour and picture in picture aren't in this mode yet.
 
+## Updates of the apps inside (LiveContainerSwiftUI/Updates)
+- `UpdateRules.swift`: the rules and the file swap, Foundation only. `UpdateManager.swift`: looks (hourly at most, when
+  Tandem comes on screen), installs, and the list above the apps. The install itself is `installUpdate` in LCAppListView.
+- Each app installed from a source remembers it (`TDUpdateOrigin` in its LCAppInfo.plist). Only that source's entry of
+  the same name updates it unasked. Every other match is offered: a source can carry a different build under the same ID.
+- The installed copy is set aside as `<name>.app.tandem-old` until the update is signed, and put back if it fails or
+  Tandem is closed in the middle (`UpdateFiles.recover` at the start). An open app is never updated.
+- `localizeWithFormat` passes several values as one: use `String(format:)` for texts with more than one.
+- LiveContainer dropped the ZSign signer after 3.8.0. Vesper signs its own updates with it, so in Tandem its one-tap
+  restart after an update goes back to the list instead, where opening it signs it.
+
 ## Build, test and release
 - Push `test/<name>`: builds the .ipa and tests. Push `main`: the same unless tested already, then a pre-release
   `v<version>` and altstore.json. One push per batch; don't push again while one runs. `[quick]` skips the tests on main.

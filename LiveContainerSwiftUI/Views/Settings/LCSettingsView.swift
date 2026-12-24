@@ -47,6 +47,7 @@ struct LCSettingsView: View {
     @StateObject private var certificateImportPasswordAlert = InputHelper()
     
     @AppStorage("LCFrameShortcutIcons") var frameShortIcon = false
+    @AppStorage(UpdateManager.automaticKey) var updateAutomatically = true
     @AppStorage("LCSwitchAppWithoutAsking") var silentSwitchApp = false
     @AppStorage("LCOpenWebPageWithoutAsking") var silentOpenWebPage = false
     @AppStorage("LCDontSignApp", store: LCUtils.appGroupUserDefault) var dontSignApp = false
@@ -199,6 +200,14 @@ struct LCSettingsView: View {
                     } label: {
                         Text("lc.settings.selected32BitEmulator".loc)
                     }
+                }
+                
+                Section {
+                    Toggle(isOn: $updateAutomatically) {
+                        Text("td.updates.automatic".loc)
+                    }
+                } footer: {
+                    Text("td.updates.automatic.about".loc)
                 }
                 
                 Section{

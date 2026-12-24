@@ -1,5 +1,5 @@
-// The rules of full screen switching (MultitaskSupport/Stage/StageLogic.swift), checked on the Mac without a phone.
-//     swiftc -o t LiveContainerSwiftUI/MultitaskSupport/Stage/StageLogic.swift ci/tests/main.swift && ./t
+// The rules of full screen switching (Stage/StageLogic.swift) and of updates (Updates/UpdateRules.swift), checked on the
+// Mac without a phone. Built and run by ci/ci.sh.
 import CoreGraphics
 import Foundation
 
@@ -70,6 +70,53 @@ check("it stays clear of the corners", StageHandlePosition.at(CGPoint(x: 300, y:
     && StageHandlePosition.at(CGPoint(x: 300, y: 840), in: screen).fraction == 0.85)
 check("turned sideways it stays on the screen", StageHandlePosition(onRight: true, fraction: 0.85).center(in: CGSize(width: 844, height: 390), handleWidth: 24).y < 390)
 
-print("switching rules checks: \(checks - wrong.count) of \(checks) right -- \(wrong.isEmpty ? "PASS" : "FAIL")")
+// updates: which app gets which
+let link = URL(string: "https://example.com/a.ipa")!
+func entry(_ version: String, source: String = "s1", name: String = "Player", id: String = "com.player") -> UpdateEntry {
+    UpdateEntry(source: source, sourceName: source, name: name, bundleID: id, version: version, url: link)
+}
+let origin = UpdateOrigin(source: "s1", name: "Player", version: "1.2")
+func find(_ origin: UpdateOrigin?, _ entries: [UpdateEntry], version: String = "1.2") -> FoundUpdate? {
+    UpdateRules.find(bundleID: "com.player", version: version, origin: origin, in: entries)
+}
+check("1.10 is newer than 1.9", UpdateRules.isNewer("1.10", than: "1.9"))
+check("1.0 and 1.0.0 are the same", !UpdateRules.isNewer("1.0.0", than: "1.0") && !UpdateRules.isNewer("1.0", than: "1.0.0"))
+check("v2 and 2.0 are the same", !UpdateRules.isNewer("v2", than: "2.0") && !UpdateRules.isNewer("2.0", than: "v2"))
+check("a beta comes before its release", UpdateRules.isNewer("1.0", than: "1.0-beta") && !UpdateRules.isNewer("1.0-beta", than: "1.0"))
+check("beta 10 comes after beta 9", UpdateRules.isNewer("1.0-beta10", than: "1.0-beta9"))
+check("older is not newer", !UpdateRules.isNewer("1.9.9", than: "2"))
+check("a newer version in its own source installs by itself", find(origin, [entry("1.3")])?.isAutomatic == true)
+check("the same version does nothing", find(origin, [entry("1.2")]) == nil)
+check("the source's version counts, not the one inside the app", find(origin, [entry("1.2")], version: "0.9") == nil)
+check("another source's build never replaces it", find(origin, [entry("9.0", source: "s2")]) == nil)
+check("another build in the same source never replaces it", find(origin, [entry("9.0", name: "Player Mod")]) == nil)
+check("two entries that look the same: hands off", find(origin, [entry("1.3"), entry("1.4")]) == nil)
+check("an app from a file is offered, not installed", find(nil, [entry("1.3")])?.isAutomatic == false)
+check("an app from a file with two candidates is left alone", find(nil, [entry("1.3"), entry("1.4", source: "s2")]) == nil)
+check("a different app is never a match", find(nil, [entry("9.0", id: "com.other")]) == nil)
+check("the origin survives being stored", UpdateOrigin(origin.stored) == origin && UpdateOrigin(["source": "s1"]) == nil)
+
+// updates: the installed copy is never lost
+let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tandem-\(UUID().uuidString)")
+let installed = folder.appendingPathComponent("com.player.app")
+func write(_ text: String) {
+    try? FileManager.default.createDirectory(at: installed, withIntermediateDirectories: true)
+    try? Data(text.utf8).write(to: installed.appendingPathComponent("version"))
+}
+func read() -> String? { try? String(contentsOf: installed.appendingPathComponent("version"), encoding: .utf8) }
+write("old")
+if let old = try? UpdateFiles.setAside(installed) {
+    check("set aside, its place is free", read() == nil)
+    write("new")
+    try? UpdateFiles.putBack(old)
+    check("a failed update puts the old version back", read() == "old")
+} else { check("an app can be set aside", false) }
+_ = try? UpdateFiles.setAside(installed)
+write("half")
+check("closed in the middle: the next start puts it back", UpdateFiles.recover(in: folder) == ["com.player.app"] && read() == "old")
+check("and only once", UpdateFiles.recover(in: folder).isEmpty && read() == "old")
+try? FileManager.default.removeItem(at: folder)
+
+print("rules checks: \(checks - wrong.count) of \(checks) right -- \(wrong.isEmpty ? "PASS" : "FAIL")")
 wrong.forEach { print("  wrong: \($0)") }
 exit(wrong.isEmpty ? 0 : 1)

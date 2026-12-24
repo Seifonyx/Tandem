@@ -582,6 +582,7 @@ class LCAppModel: ObservableObject, Hashable {
         toAppInfo.classicMode = fromApp.appInfo.classicMode
         
         toAppInfo.lastLaunched = fromApp.appInfo.lastLaunched
+        toAppInfo.ignoresUpdates = fromApp.appInfo.ignoresUpdates
         
         toAppInfo.autoSaveDisabled = false
         toAppInfo.save()

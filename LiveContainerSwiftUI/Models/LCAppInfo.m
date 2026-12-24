@@ -864,4 +864,22 @@
     [self save];
 }
 
+- (NSDictionary<NSString*, NSString*>*)updateOrigin {
+    return _info[@"TDUpdateOrigin"];
+}
+
+- (void)setUpdateOrigin:(NSDictionary<NSString*, NSString*>*)updateOrigin {
+    _info[@"TDUpdateOrigin"] = updateOrigin;
+    [self save];
+}
+
+- (bool)ignoresUpdates {
+    return [_info[@"TDIgnoresUpdates"] boolValue];
+}
+
+- (void)setIgnoresUpdates:(bool)ignoresUpdates {
+    _info[@"TDIgnoresUpdates"] = ignoresUpdates ? @YES : nil;
+    [self save];
+}
+
 @end

@@ -15,6 +15,11 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
         if #available(iOS 16.0, *) {
             StageManager.registerDefaults()
         }
+        for folder in Set([LCPath.bundlePath, LCPath.lcGroupBundlePath]) {
+            for name in UpdateFiles.recover(in: folder) {
+                TandemLog.write("updates: \(name) was closed in the middle of an update, the old version is back")
+            }
+        }
         let fm = FileManager()
         var tempApps: [LCAppModel] = []
         var tempArm32EmuApps: [LCAppModel] = []
