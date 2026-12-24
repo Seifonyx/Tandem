@@ -31,7 +31,7 @@ extension String {
     }
 }
 
-public final class MultitaskDockManager {
+@MainActor public final class MultitaskDockManager {
     public static let shared = MultitaskDockManager()
     public let windowHostingView: UIView = HostView()
     public var keyWindow: UIWindow? { (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first }

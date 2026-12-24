@@ -44,7 +44,7 @@ import UIKit
     }
 
     /// Logs the start, and every time Tandem goes to and from the background or another app takes over the sound.
-    static func start() {
+    @MainActor static func start() {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         let build = Bundle.main.infoDictionary?["TDBuild"] as? String ?? "?"
         write("start: Tandem \(version) build \(build), iOS \(UIDevice.current.systemVersion)")

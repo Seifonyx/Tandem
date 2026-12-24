@@ -13,10 +13,10 @@ import AVFoundation
 import UIKit
 
 @available(iOS 16.0, *)
-@objc public class StageManager: NSObject {
+@MainActor @objc public class StageManager: NSObject {
     @objc public static let shared = StageManager()
 
-    @objc public static var isEnabled: Bool {
+    @objc public nonisolated static var isEnabled: Bool {
         LCUtils.appGroupUserDefault.integer(forKey: "LCMultitaskMode") == MultitaskMode.fullScreen.rawValue
     }
 
@@ -326,9 +326,11 @@ import UIKit
             holdDistance = distance
             holdTimer?.invalidate()
             holdTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: false) { [weak self] _ in
-                guard let self, self.phase == .pulling else { return }
-                self.endPull()
-                self.enterSwitcher()
+                MainActor.assumeIsolated {
+                    guard let self, self.phase == .pulling else { return }
+                    self.endPull()
+                    self.enterSwitcher()
+                }
             }
         }
     }
@@ -692,9 +694,11 @@ private final class StageHandle: UIView {
         setNeedsLayout()
         restTimer?.invalidate()
         restTimer = Timer.scheduledTimer(withTimeInterval: 1.2, repeats: false) { [weak self] _ in
-            UIView.animate(withDuration: 0.4) {
-                self?.bar.alpha = 0.35
-                self?.bar.transform = .identity
+            MainActor.assumeIsolated {
+                UIView.animate(withDuration: 0.4) {
+                    self?.bar.alpha = 0.35
+                    self?.bar.transform = .identity
+                }
             }
         }
     }
