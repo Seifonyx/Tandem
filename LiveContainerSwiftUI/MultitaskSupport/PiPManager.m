@@ -44,14 +44,16 @@ static PiPManager* sharedInstance = nil;
     return self.pipController.isPictureInPictureActive && self.displayingDecoratedVC == vc;
 }
 
-- (instancetype)init {
+/// Taking over the sound stops whatever another app is playing. Only picture in picture needs it, so it happens when that
+/// starts: this object is also made just to ask whether an app is in picture in picture, when switching to one.
+- (void)takeOverSound {
     NSError* error = nil;
     [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback error:&error];
     [[AVAudioSession sharedInstance] setActive:YES withOptions:1 error:&error];
-    return self;
 }
 
 - (void)startPiPWithVC:(AppSceneViewController*)vc {
+    [self takeOverSound];
     [self.pipController stopPictureInPicture];
     if(self.displayingVC) {
         [self.displayingDecoratedVC unminimizeWindowPiP];

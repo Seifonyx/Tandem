@@ -8,3 +8,6 @@ xcuserdata
 Resources/Frameworks/OpenSSL.framework
 apps_nightly.json
 Dependencies/OpenSSL.xcframework
+# made by ci/ci.sh
+build/
+ci/harness/StageHarness.xcodeproj

@@ -1,0 +1,39 @@
+# Tandem
+
+A fork of LiveContainer (AGPL-3.0, credit stays in README.md) for one owner's iPhone 13 Pro on iOS 27. Two aims: several
+apps open at once, each full screen, with switching the apps never notice; and automatic updates of the apps inside.
+`upstream` is LiveContainer/LiveContainer, `origin` is Seifonyx/Tandem. Never push to or open anything on upstream.
+
+## Rules
+- The bundle ID stays `com.kdt.livecontainer`: it installs over LiveContainer and keeps the owner's apps and their data.
+- Keep changes to LiveContainer's files small, so its updates still merge. Tandem's own code has its own files.
+- Tandem's strings start with `td.`, its settings with `TD`. Plain words, no jargon.
+- Nothing is "fixed" until the owner has confirmed it on the phone. Whatever is changed logs proof (TandemLog).
+- LiveContainer's icon stays until the owner has described the one they want.
+- Everything is free: GitHub's standard Macs only.
+
+## Full screen multitasking (LiveContainerSwiftUI/MultitaskSupport/Stage)
+- `StageLogic.swift`: the rules, no UIKit. `StageManager.swift`: the handle, the pull, the switcher.
+  `StageContentView.swift`: keeps an app's safe area still while its view moves.
+- `LCMultitaskMode` 2, on by default (`StageManager.registerDefaults`). 0 and 1 are LiveContainer's windows.
+- Only transforms move an app's view: never its size, its foreground state or its touches. A frame set while a view is
+  transformed is wrong, so `updateMaximizedFrameWithSettings:` sets bounds and centre.
+- Hidden apps stay in the foreground state, so music goes on. It costs battery.
+- `PiPManager` takes over the sound only when picture in picture starts. Doing it in `init` could pause an app's music on a
+  switch (likely cause, read from the code; not proven on the phone yet).
+- Reading an app's screen, drawing its status bar colour and picture in picture aren't in this mode yet.
+
+## Build, test and release
+- Push `test/<name>`: builds the .ipa and tests. Push `main`: the same unless tested already, then a pre-release
+  `v<version>` and altstore.json. One push per batch; don't push again while one runs. `[quick]` skips the tests on main.
+- The version is the top heading of WhatsNew.md.
+- A keeper (`keeper.yml`, `ci/keeper.sh`) holds a Mac between pushes and ends after 45 minutes without one. The variable
+  `KEEPER_OFF=yes` turns it off.
+- Read the result: `gh api repos/Seifonyx/Tandem/commits/<sha>/check-runs --jq '.check_runs[] | .name, .conclusion, .output.summary'`
+- Tests: `ci/tests/main.swift` (rules) and `ci/harness` (the real Stage code over stand-in apps, driven by touches).
+  An app really running inside Tandem can only be tested on the phone.
+
+## The phone's log
+`Documents/Tandem/tandem.log`, over Wi-Fi (try again if the phone isn't found):
+`MSYS_NO_PATHCONV=1 D:/Development/Tools/pmd/Scripts/pymobiledevice3 apps pull --mobdev2 com.kdt.livecontainer.7938U8PBVR "Documents/Tandem/tandem.log" tandem.log`
+Ask before deleting anything in the phone's container.

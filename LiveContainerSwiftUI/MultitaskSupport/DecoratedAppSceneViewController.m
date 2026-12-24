@@ -26,11 +26,17 @@
     
     _dataUUID = dataUUID;
     _scaleRatio = 1.0;
-    _isMaximized = [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];
+    _isStage = StageManager.isEnabled;
+    _isMaximized = _isStage || [NSUserDefaults.lcUserDefaults boolForKey:@"LCLaunchMultitaskMaximized"];
     _appSceneVC = [[AppSceneViewController alloc] initWithBundleId:bundleId dataUUID:dataUUID delegate:self];
     self.title = windowName;
     [self setupDecoratedView];
     
+    if(_isStage) {
+        // full screen has no window bar: no buttons, menu or dock to set up
+        [StageManager.shared add:self name:windowName uuid:dataUUID];
+        return self;
+    }
     [MultitaskDockManager.shared addRunningApp:windowName appUUID:dataUUID view:self.view];
     
     NSArray *menuItems = @[
@@ -119,7 +125,7 @@
     
     self.view.axis = UILayoutConstraintAxisVertical;
     self.view.backgroundColor = UIColor.systemBackgroundColor;
-    self.view.layer.cornerRadius = 10;
+    self.view.layer.cornerRadius = _isStage ? 0 : 10;
     self.view.layer.masksToBounds = YES;
 
     self.navigationBar = navigationBar;
@@ -326,6 +332,13 @@
 - (void)appSceneVCAppDidExit:(AppSceneViewController*)vc {
     BOOL skipTerminationScreen = [NSUserDefaults.lcSharedDefaults boolForKey:@"LCSkipTerminatedScreen"];
     BOOL isManual = _isAppTerminationRequested;
+    if(_isStage) {
+        [StageManager.shared appExitedWithUuid:self.dataUUID view:self.view];
+        if(skipTerminationScreen) {
+            [MultitaskRelaunchManager scheduleRelaunchIfNeededWithBundleId:self.appSceneVC.bundleId dataUUID:self.dataUUID isManualTermination:isManual];
+        }
+        return;
+    }
     if(isManual || skipTerminationScreen) {
         
         MultitaskDockManager *dock = [MultitaskDockManager shared];
@@ -361,7 +374,9 @@
             [alert addAction:[UIAlertAction actionWithTitle:@"lc.common.copy".loc style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
                 UIPasteboard.generalPasteboard.string = error.localizedDescription;
             }]];
-            [self presentViewController:alert animated:YES completion:nil];
+            // in full screen mode this view is already gone, and nothing can be shown from it
+            UIViewController *presenter = self.isStage && self.parentViewController ? self.parentViewController : self;
+            [presenter presentViewController:alert animated:YES completion:nil];
         } else {
             self.pid = vc.pid;
             [self updateOriginalFrame];
@@ -491,7 +506,7 @@
     [self.view layoutIfNeeded];
     [UIView animateWithDuration:0.3 animations:^{
         BOOL bottomWindowBar = [NSUserDefaults.lcSharedDefaults boolForKey:@"LCMultitaskBottomWindowBar"];
-        BOOL hideWindowBar = MultitaskDockManager.shared.isCollapsed && self.isMaximized;
+        BOOL hideWindowBar = self.isStage || (MultitaskDockManager.shared.isCollapsed && self.isMaximized);
         CGFloat navBarHeight = hideWindowBar ? 0 : 44;
         self.navigationBar.alpha = hideWindowBar ? 0 : 1;
         self.navigationBar.hidden = hideWindowBar;
@@ -560,6 +575,12 @@
 
 - (void)updateMaximizedFrameWithSettings:(UIMutableApplicationSceneSettings *)settings {
     CGRect maxFrame = UIEdgeInsetsInsetRect(self.view.window.frame, [self updateMaximizedSafeAreaWithSettings:settings]);
+    if(self.isStage) {
+        // the frame must not be set while a switch has the view transformed
+        self.view.bounds = CGRectMake(0, 0, maxFrame.size.width, maxFrame.size.height);
+        self.view.center = CGPointMake(CGRectGetMidX(maxFrame), CGRectGetMidY(maxFrame));
+        return;
+    }
     self.view.frame = maxFrame;
 }
 

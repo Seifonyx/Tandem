@@ -1,3 +1,22 @@
+# Tandem
+
+Tandem opens several iPhone apps at once, each filling the screen, and switches between them without stopping any of them. Music keeps playing while another app is open.
+
+It is a fork of [LiveContainer](https://github.com/LiveContainer/LiveContainer) by the LiveContainer team, who made everything that runs the apps. Tandem adds:
+
+- **Full screen multitasking.** A small handle on the edge of the screen slides to the app used before. Tapping it shows every open app.
+- **Automatic updates** for the apps inside it. Not made yet.
+
+Tandem has LiveContainer's bundle ID, so it installs in its place and the apps in it stay. To go back, install LiveContainer's own build the same way.
+
+AltStore or SideStore source: `https://raw.githubusercontent.com/Seifonyx/Tandem/main/altstore.json`
+
+Problems with Tandem belong [here](https://github.com/Seifonyx/Tandem/issues), not with the LiveContainer team. The licence is the same as LiveContainer's (see [LICENSE](LICENSE)).
+
+LiveContainer's own readme follows.
+
+---
+
 <div align="center">
    <img width="217" height="217" src="./screenshots/livecontainer_icon.png" alt="Logo">
 </div>

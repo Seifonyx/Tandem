@@ -8,6 +8,7 @@
 enum MultitaskMode : Int {
     case virtualWindow = 0
     case nativeWindow = 1
+    case fullScreen = 2
 }
 
 @objc class MultitaskManager : NSObject {

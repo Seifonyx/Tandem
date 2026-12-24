@@ -31,6 +31,13 @@
 
 @implementation AppSceneViewController
 
+- (void)loadView {
+    if(StageManager.isEnabled) {
+        self.view = [[LCStageContentView alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    } else {
+        [super loadView];
+    }
+}
 
 - (instancetype)initWithBundleId:(NSString*)bundleId dataUUID:(NSString*)dataUUID delegate:(id<AppSceneViewControllerDelegate>)delegate {
     self = [super initWithNibName:nil bundle:nil];

@@ -1,0 +1,133 @@
+#!/bin/bash
+# Builds Tandem and tests it on one Mac.
+#     bash ci/ci.sh yes   the switching rules, the iPhone build (Tandem.ipa) and the switching itself on a simulator
+#     bash ci/ci.sh no    the switching rules and the iPhone build (tested already, or [quick])
+# Each check prints "<name> checks: X of Y right -- PASS" (or FAIL); those lines, and any build errors, go to
+# build/out/results/summary.txt. Exits 1 if anything failed.
+#
+# What can't be tested here is an app really running inside Tandem: that needs an iPhone. The simulator runs Tandem's
+# real switching code (MultitaskSupport/Stage) over stand-in apps that count every touch and every new layout they get.
+set -u
+MODE=${1:-yes}
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+cd "$ROOT"
+OUT=$ROOT/build/out
+RES=$OUT/results
+rm -rf "$OUT"; mkdir -p "$RES"
+: > "$RES/summary.txt"
+XCODEGEN_VERSION=2.49.0
+BUILD_NO=${BUILD_NO:-$(git rev-list --count HEAD)}
+VERSION=$(sh ci/version.sh)
+failed=0
+
+say() { echo "$*"; echo "$*" >> "$RES/summary.txt"; }
+step() { echo "[ci $(date -u +%H:%M:%S)] $*" | tee -a "$RES/steps.txt"; }
+limit() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
+errors() { grep -E "error:|\*\* (BUILD|TEST BUILD|ARCHIVE) FAILED" "$1" | awk '!seen[$0]++' | head -${2:-25}; }
+finish() {
+    grep -q -- "-- FAIL" "$RES/summary.txt" && failed=1
+    step "done"; echo; cat "$RES/summary.txt"; exit $failed
+}
+
+# 1. The switching rules: seconds, so a broken rule shows first.
+step "switching rules"
+if limit 120 swiftc -o "$RES/stage-logic" LiveContainerSwiftUI/MultitaskSupport/Stage/StageLogic.swift ci/tests/main.swift > "$RES/logic-build.txt" 2>&1; then
+    limit 30 "$RES/stage-logic" | tee "$RES/logic.txt"
+    grep "checks: " "$RES/logic.txt" >> "$RES/summary.txt" || say "switching rules checks: no result -- FAIL"
+    grep "^  wrong" "$RES/logic.txt" >> "$RES/summary.txt"
+else
+    say "switching rules checks: did not build -- FAIL"; errors "$RES/logic-build.txt" | tee -a "$RES/summary.txt"
+fi
+rm -f "$RES/stage-logic"
+
+# 2. Files dated by their last commit, so Xcode recompiles only what changed since the build it kept.
+step "dating files"
+git ls-files -z | python3 -c '
+import os, subprocess, sys
+files = sys.stdin.read().split("\0")[:-1]
+out = subprocess.run(["git", "log", "--name-only", "--format=%ct"], capture_output=True, text=True).stdout
+when, seen = 0, {}
+for line in out.splitlines():
+    if line.isdigit(): when = int(line)
+    elif line and line not in seen: seen[line] = when
+for f in files:
+    if f in seen and os.path.isfile(f): os.utime(f, (seen[f], seen[f]))'
+
+# 3. The iPhone build, the way LiveContainer makes its own .ipa.
+step "iPhone build"
+t0=$(date +%s)
+PB=/usr/libexec/PlistBuddy
+limit 1800 xcodebuild archive -project LiveContainer.xcodeproj -scheme LiveContainer -configuration Release -sdk iphoneos -arch arm64 \
+    -archivePath build/Tandem.xcarchive -derivedDataPath build/device > "$RES/device-build.txt" 2>&1 < /dev/null
+APP=build/Tandem.xcarchive/Products/Applications/LiveContainer.app
+if [ -d "$APP" ] && ! grep -q "ARCHIVE FAILED" "$RES/device-build.txt"; then
+    # the version people see, on the app and its extensions alike
+    for plist in "$APP/Info.plist" "$APP"/PlugIns/*.appex/Info.plist; do
+        $PB -c "Set :CFBundleShortVersionString $VERSION" "$plist"; $PB -c "Set :CFBundleVersion $VERSION" "$plist"
+    done
+    $PB -c "Add :TDBuild string $BUILD_NO" "$APP/Info.plist"
+    rm -rf build/pack; mkdir -p build/pack/Payload
+    cp -R "$APP" build/pack/Payload/
+    # like LiveContainer's own build: the part for the bundled SideStore is only in its other .ipa
+    rm -rf build/pack/Payload/LiveContainer.app/Frameworks/SideStoreSupport.framework
+    (cd build/pack && zip -qry "$OUT/Tandem.ipa" Payload -x "*.DS_Store")
+    say "iPhone build checks: 1 of 1 right -- PASS ($VERSION build $BUILD_NO, $(( $(date +%s) - t0 )) s, $(du -h "$OUT/Tandem.ipa" | cut -f1))"
+    python3 ci/check-ipa.py "$OUT/Tandem.ipa" > "$RES/ipa.txt" 2>&1; cat "$RES/ipa.txt"
+    grep -E "checks: |^  wrong" "$RES/ipa.txt" >> "$RES/summary.txt" || say "ipa checks: no result -- FAIL"
+else
+    say "iPhone build checks: 0 of 1 right -- FAIL (did not build for iPhone)"
+    e=$(errors "$RES/device-build.txt"); [ -n "$e" ] || e=$(tail -15 "$RES/device-build.txt")
+    echo "$e" | tee -a "$RES/summary.txt"
+fi
+rm -rf build/Tandem.xcarchive build/pack
+[ "$MODE" = yes ] || finish
+
+# 4. The switching on a simulator: Tandem's own code, moved by real drags and taps.
+step "harness project"
+XG=$HOME/.cache/xcodegen-$XCODEGEN_VERSION/xcodegen/bin/xcodegen
+if [ ! -x "$XG" ]; then
+    mkdir -p "$HOME/.cache/xcodegen-$XCODEGEN_VERSION"
+    curl -fsSL -o "$HOME/.cache/xcodegen.zip" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip" &&
+        unzip -qo "$HOME/.cache/xcodegen.zip" -d "$HOME/.cache/xcodegen-$XCODEGEN_VERSION" && rm -f "$HOME/.cache/xcodegen.zip"
+fi
+(cd ci/harness && "$XG" generate --quiet) || { say "harness checks: XcodeGen failed -- FAIL"; finish; }
+step "harness build"
+limit 900 xcodebuild -project ci/harness/StageHarness.xcodeproj -scheme StageHarness -sdk iphonesimulator \
+    -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO \
+    build-for-testing > "$RES/sim-build.txt" 2>&1 < /dev/null || {
+        say "switching on a simulator checks: did not build -- FAIL"; errors "$RES/sim-build.txt" | tee -a "$RES/summary.txt"; finish; }
+
+step "simulator"
+SIM=$(limit 60 xcrun simctl list -j devices available | python3 -c '
+import json, re, sys
+found = []
+for runtime, devices in json.load(sys.stdin)["devices"].items():
+    m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+    if not m: continue
+    for d in devices:
+        if d["name"].startswith("iPhone"):
+            found.append(((int(m[1]), int(m[2])), "Pro" in d["name"] and "Max" not in d["name"], d["udid"]))
+print(max(found)[2] if found else "")')
+[ -n "$SIM" ] || { say "simulator checks: no iPhone on this Mac -- FAIL"; finish; }
+limit 180 xcrun simctl boot "$SIM" 2>/dev/null; limit 420 xcrun simctl bootstatus "$SIM" -b | tail -1
+# a simulator kept by the keeper would run the last push's tests again
+limit 30 xcrun simctl uninstall "$SIM" io.github.seifonyx.stageharness.uitests.xctrunner 2>/dev/null
+limit 30 xcrun simctl uninstall "$SIM" io.github.seifonyx.stageharness 2>/dev/null
+
+step "switching on a simulator"
+rm -rf "$RES/tests.xcresult"
+limit 1200 xcodebuild test-without-building -xctestrun "$(ls build/sim/Build/Products/*.xctestrun | head -1)" -destination "id=$SIM" \
+    -resultBundlePath "$RES/tests.xcresult" -parallel-testing-enabled NO -test-timeouts-enabled YES \
+    -default-test-execution-time-allowance 90 -maximum-test-execution-time-allowance 120 \
+    -collect-test-diagnostics never > "$RES/uitest-log.txt" 2>&1 < /dev/null
+passed=$(grep -cE "^Test Case .* passed" "$RES/uitest-log.txt")
+wrong=$(grep -cE "^Test Case .* failed" "$RES/uitest-log.txt")
+if [ "$passed" -gt 0 ] && [ "$wrong" = 0 ] && grep -q "TEST EXECUTE SUCCEEDED" "$RES/uitest-log.txt"; then verdict=PASS; else verdict=FAIL; fi
+say "switching on a simulator checks: $passed of $((passed + wrong)) right -- $verdict"
+grep -E "^Test Case .* (passed|failed)" "$RES/uitest-log.txt" | sed -E "s/^Test Case '-\[[A-Za-z]+\.?[A-Za-z]* ([A-Za-z0-9_]+)\]' /  \1 /" >> "$RES/summary.txt"
+grep -E "error: " "$RES/uitest-log.txt" | awk '!seen[$0]++' | cut -c1-400 | head -30 >> "$RES/summary.txt"
+[ $verdict = PASS ] || tail -25 "$RES/uitest-log.txt"
+# the pictures the tests took
+limit 60 xcrun xcresulttool export attachments --path "$RES/tests.xcresult" --output-path "$OUT/shots" >/dev/null 2>&1
+rm -rf "$RES/tests.xcresult"
+finish

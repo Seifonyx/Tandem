@@ -240,7 +240,7 @@ class MultitaskRelaunchManager: NSObject {
         let multitaskMode = MultitaskMode(rawValue: defaults.integer(forKey: "LCMultitaskMode")) ?? .virtualWindow
         guard defaults.bool(forKey: "LCSkipTerminatedScreen"),
               defaults.bool(forKey: "LCRestartTerminatedApp"),
-              multitaskMode == .virtualWindow,
+              multitaskMode != .nativeWindow,
               !isManualTermination else { return }
         
         let key = "\(bundleId)#\(dataUUID)"

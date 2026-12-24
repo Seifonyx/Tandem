@@ -1,0 +1,75 @@
+// The rules of full screen switching (MultitaskSupport/Stage/StageLogic.swift), checked on the Mac without a phone.
+//     swiftc -o t LiveContainerSwiftUI/MultitaskSupport/Stage/StageLogic.swift ci/tests/main.swift && ./t
+import CoreGraphics
+import Foundation
+
+var checks = 0
+var wrong: [String] = []
+func check(_ what: String, _ ok: Bool) {
+    checks += 1
+    if !ok { wrong.append(what) }
+}
+
+// which app a pull leads to
+var order = StageOrder()
+check("nothing open: a pull leads nowhere", order.pullTarget == nil)
+order.open("music")
+check("one app open: a pull goes home", order.pullTarget == .home)
+order.go(to: .home)
+check("from home a pull goes back to it", order.pullTarget == .app("music"))
+order.open("browser")
+check("two open: a pull goes to the one before", order.pullTarget == .app("music"))
+order.go(to: .app("music"))
+check("and the next pull comes back", order.pullTarget == .app("browser") && order.current == "music")
+order.open("notes")
+check("the most recent come first", order.recents == ["notes", "music", "browser"])
+order.goHome()
+check("home closes nothing", order.recents.count == 3 && order.place == .home)
+order.go(to: .app("gone"))
+check("an app that isn't open can't be gone to", order.current == nil && order.recents.count == 3)
+order.open("music")
+order.close("notes")
+check("closing another app leaves this one on screen", order.current == "music" && order.recents == ["music", "browser"])
+order.close("music")
+check("closing the app on screen shows home, not another app", order.current == nil && order.recents == ["browser"])
+order.close("browser")
+check("all closed: a pull leads nowhere", order.pullTarget == nil && order.place == .home)
+
+// when letting go switches
+let width: CGFloat = 390
+check("a touch that didn't move doesn't switch", !StagePull.switches(distance: 0, velocity: 2000, width: width))
+check("a short slow pull doesn't switch", !StagePull.switches(distance: 80, velocity: 0, width: width))
+check("a pull past a third switches", StagePull.switches(distance: 150, velocity: 0, width: width))
+check("a flick switches", StagePull.switches(distance: 40, velocity: 900, width: width))
+check("pushing back cancels, however far it was", !StagePull.switches(distance: 300, velocity: -400, width: width))
+check("no width, no switch", !StagePull.switches(distance: 300, velocity: 0, width: 0))
+check("progress stays between 0 and 1", StagePull.progress(distance: -20, width: width) == 0 && StagePull.progress(distance: 900, width: width) == 1)
+
+// the cards of the switcher
+let cards = StageCards(size: CGSize(width: 390, height: 844), count: 3)
+check("the first card rests in the middle", cards.offset(of: 0, scroll: 0) == 0)
+check("cards don't overlap", cards.step > cards.size.width * cards.scale)
+check("the next card shows at the edge", cards.offset(of: 1, scroll: 0) - cards.size.width * cards.scale / 2 < cards.size.width / 2)
+check("a tap in the middle is the first card", cards.card(at: 0, scroll: 0) == 0)
+check("a tap at the right edge is the second", cards.card(at: 185, scroll: 0) == 1)
+check("a tap at the left edge is no card", cards.card(at: -185, scroll: 0) == nil)
+check("scrolled along, the left edge is the first card", cards.card(at: -185, scroll: 1) == 0)
+check("a drag to the left moves on", cards.scroll(from: 0, translation: -cards.step) == 1)
+check("past the first card it resists", cards.scroll(from: 0, translation: cards.step) == -0.3)
+check("past the last card it resists", abs(cards.scroll(from: 2, translation: -cards.step) - 2.3) < 0.001)
+check("it comes to rest on a card", cards.resting(scroll: 0.6, velocity: 0) == 1 && cards.resting(scroll: 0.4, velocity: 0) == 0)
+check("a flick goes one further", cards.resting(scroll: 0.2, velocity: -1200) == 1)
+check("never past the ends", cards.resting(scroll: 2, velocity: -9000) == 2 && cards.resting(scroll: 0, velocity: 9000) == 0)
+check("no cards: rests at 0", StageCards(size: cards.size, count: 0).resting(scroll: 0, velocity: -500) == 0)
+
+// the handle
+let screen = CGSize(width: 390, height: 844)
+check("it starts on the right", StageHandlePosition().center(in: screen, handleWidth: 24) == CGPoint(x: 378, y: 0.6 * 844))
+check("dropped on the left half it goes left", !StageHandlePosition.at(CGPoint(x: 100, y: 400), in: screen).onRight)
+check("it stays clear of the corners", StageHandlePosition.at(CGPoint(x: 300, y: 5), in: screen).fraction == 0.15
+    && StageHandlePosition.at(CGPoint(x: 300, y: 840), in: screen).fraction == 0.85)
+check("turned sideways it stays on the screen", StageHandlePosition(onRight: true, fraction: 0.85).center(in: CGSize(width: 844, height: 390), handleWidth: 24).y < 390)
+
+print("switching rules checks: \(checks - wrong.count) of \(checks) right -- \(wrong.isEmpty ? "PASS" : "FAIL")")
+wrong.forEach { print("  wrong: \($0)") }
+exit(wrong.isEmpty ? 0 : 1)

@@ -11,6 +11,10 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     
     init() {
+        TandemLog.start()
+        if #available(iOS 16.0, *) {
+            StageManager.registerDefaults()
+        }
         let fm = FileManager()
         var tempApps: [LCAppModel] = []
         var tempArm32EmuApps: [LCAppModel] = []

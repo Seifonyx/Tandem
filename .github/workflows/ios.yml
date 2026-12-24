@@ -1,0 +1,124 @@
+# Builds Tandem on GitHub's Macs, tests it, and publishes it as a test build for the owner's iPhone.
+#   test/<name> branches  built and tested: check run "tests" on the commit. A newer push cancels the older run.
+#   main                  built, tested (unless that content passed on a test branch already, or [quick]) and published
+#                         as a pre-release: check run "release". Never cancelled.
+# Read a result with: gh api repos/Seifonyx/Tandem/commits/<sha>/check-runs (AGENTS.md, "Build, test and release").
+#
+# A quick Linux job ("route") decides where the push runs. If a keeper (keeper.yml, ci/keeper.sh) is in its loop on a
+# Mac of its own, or waiting for one, the push is the keeper's and the Mac job here is skipped. With no keeper, one is
+# started and takes this push. Pushes that change only notes (*.md) don't run at all.
+name: iOS
+on:
+  push:
+    branches: [main, 'test/**']
+    paths-ignore: ['**/*.md', 'altstore.json', 'screenshots/**', '.github/ISSUE_TEMPLATE/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+  checks: write
+  actions: write
+concurrency:
+  group: ${{ startsWith(github.ref, 'refs/heads/test/') && format('ios-{0}', github.ref) || 'ios-release' }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/test/') }}
+jobs:
+  route:
+    runs-on: ubuntu-latest
+    outputs:
+      mac: ${{ steps.r.outputs.mac }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: r
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEPER_OFF: ${{ vars.KEEPER_OFF }}
+        run: |
+          set +e  # a failed lookup (no keeper yet, a busy API) must not end the step
+          R=$GITHUB_REPOSITORY
+          # a test branch whose content passed already (pushed again after a rebase): marked tested, no Mac needed
+          if [ "${GITHUB_REF#refs/heads/test/}" != "$GITHUB_REF" ] && t=$(sh ci/tested.sh "$GITHUB_SHA"); then
+            echo "same content as $t, which passed"
+            if [ "$t" != "$GITHUB_SHA" ]; then
+              gh api -X POST "repos/$R/check-runs" -f name=tests -f head_sha="$GITHUB_SHA" -f status=completed -f conclusion=success \
+                -f "output[title]=tests: success (same content as $t)" -f "output[summary]=The app's files are the same as $t, which passed." >/dev/null
+            fi
+            echo "mac=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          mac=yes
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            for id in $(gh api "repos/$R/actions/workflows/keeper.yml/runs?status=in_progress&per_page=10" --jq '.workflow_runs[].id' 2>/dev/null); do
+              # one past 320 minutes is handing over and takes no more pushes
+              n=$(gh api "repos/$R/actions/runs/$id/jobs" \
+                --jq '[.jobs[] | select(.name=="keeper" and .status=="in_progress" and ((now - (.started_at | fromdateiso8601)) < 19200))] | length' 2>/dev/null)
+              [ "${n:-0}" -gt 0 ] && { mac=no; echo "keeper run $id has this push"; }
+            done
+            if [ $mac = yes ]; then
+              waiting=0
+              for id in $(gh api "repos/$R/actions/workflows/keeper.yml/runs?per_page=10" --jq '.workflow_runs[] | select(.status != "completed") | .id' 2>/dev/null); do
+                s=$(gh api "repos/$R/actions/runs/$id/jobs" --jq '[.jobs[] | select(.name=="keeper") | .status] | first // "none"' 2>/dev/null)
+                case $s in queued|waiting|pending|none) waiting=$((waiting + 1)) ;; esac
+              done
+              if [ "$waiting" -gt 0 ]; then
+                mac=no; echo "a keeper waiting for a Mac takes this push"
+              elif [ "$KEEPER_OFF" = yes ]; then
+                echo "keepers are off (KEEPER_OFF): the Mac job here"
+              elif gh workflow run keeper.yml -R "$R" --ref main; then
+                mac=no; echo "no keeper: started one, which takes this push"
+              else
+                echo "no keeper, and none could be started: the Mac job here"
+              fi
+            fi
+          fi
+          echo "Mac job here: $mac"
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+
+  # One job on one Mac (ci/run.sh, ci/ci.sh): the iPhone build, and the tests on one simulator.
+  ci:
+    needs: route
+    if: needs.route.outputs.mac == 'yes'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, submodules: recursive }
+      - name: Xcode
+        run: xcodebuild -version
+      # Xcode's build folders from the last run (or keeper), so only what changed is compiled
+      - uses: actions/cache@v4
+        with:
+          path: build/device
+          key: dd-device-xcode27-${{ github.sha }}
+          restore-keys: dd-device-
+      - uses: actions/cache@v4
+        with:
+          path: build/sim
+          key: dd-sim-test-xcode27-${{ github.sha }}
+          restore-keys: dd-sim-test-
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/xcodegen-2.49.0
+          key: xcodegen-2.49.0
+      - name: Build and test${{ github.ref == 'refs/heads/main' && ', then release' || '' }}
+        run: sh ci/run.sh ${{ github.ref == 'refs/heads/main' && 'release' || 'tests' }}
+      - name: Close the check run (cancelled)
+        if: cancelled()
+        run: |
+          c=$(cat "$RUNNER_TEMP/current-check" 2>/dev/null)
+          [ -n "$c" ] && gh api -X PATCH "repos/$GITHUB_REPOSITORY/check-runs/$c" -f status=completed -f conclusion=cancelled \
+            -f "output[title]=cancelled" -f "output[summary]=The run was cancelled (a newer push, or by hand)." >/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results
+          path: |
+            build/out/results
+            build/out/shots
+            ${{ runner.temp }}/run-*.log
+          retention-days: 7
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ipa, path: build/out/*.ipa, retention-days: 7, if-no-files-found: ignore }

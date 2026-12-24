@@ -11,8 +11,11 @@ API_AVAILABLE(ios(16.0))
 @property(nonatomic) UIView* contentView;
 
 @property(nonatomic) BOOL isMaximized;
+/// Opened in full screen mode: StageManager shows, hides and moves it.
+@property(nonatomic, readonly) BOOL isStage;
 @property(nonatomic) CGFloat scaleRatio;
 - (instancetype)initWindowName:(NSString*)windowName bundleId:(NSString*)bundleId dataUUID:(NSString*)dataUUID rootVC:(UIViewController*)rootVC;
+- (void)closeWindow;
 - (void)minimizeWindow;
 - (void)minimizeWindowPiP;
 - (void)unminimizeWindowPiP;

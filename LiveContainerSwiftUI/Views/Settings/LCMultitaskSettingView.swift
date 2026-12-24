@@ -23,14 +23,16 @@ struct LCMultitaskSettingView: View {
     var body: some View {
         List {
             Section {
-                if(UIApplication.shared.supportsMultipleScenes) {
-                    Picker(selection: $multitaskMode) {
-                        Text("lc.settings.multitaskMode.virtualWindow".loc).tag(MultitaskMode.virtualWindow)
+                Picker(selection: $multitaskMode) {
+                    Text("td.settings.multitaskMode.fullScreen".loc).tag(MultitaskMode.fullScreen)
+                    Text("lc.settings.multitaskMode.virtualWindow".loc).tag(MultitaskMode.virtualWindow)
+                    if(UIApplication.shared.supportsMultipleScenes) {
                         Text("lc.settings.multitaskMode.nativeWindow".loc).tag(MultitaskMode.nativeWindow)
-                    } label: {
-                        Text("lc.settings.multitaskMode".loc)
                     }
+                } label: {
+                    Text("lc.settings.multitaskMode".loc)
                 }
+                .disabled(MultitaskManager.isMultitasking())
                 Toggle(isOn: $launchInMultitaskMode) {
                     Text("lc.settings.autoLaunchInMultitaskMode".loc)
                 }
@@ -65,6 +67,12 @@ struct LCMultitaskSettingView: View {
                 }
             }
             
+            if multitaskMode == .fullScreen {
+                Section {
+                } footer: {
+                    Text("td.settings.multitaskMode.fullScreen.about".loc)
+                }
+            } else {
             Section {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack {
@@ -84,6 +92,7 @@ struct LCMultitaskSettingView: View {
                 Toggle(isOn: $hideCollapsedDock) {
                     Text("lc.settings.hideCollapsedDock".loc)
                 }
+            }
             }
         }
         .navigationTitle("lc.appBanner.multitask".loc)

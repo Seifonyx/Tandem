@@ -1,0 +1,132 @@
+name: Keeper
+
+# A Mac kept for this repository (ci/keeper.sh): waiting for GitHub to hand out a Mac was most of a run's time. One
+# keeper job holds a Mac and builds, tests and releases each push as it comes; ios.yml leaves its own Mac job out while
+# one is in its loop. It ends after 45 minutes without a push (the next push starts another). Before its 6 hours are up
+# it starts the next one (relay), lets go of its Mac when that one waits for it, and starts another if that one got none.
+# The repository variable KEEPER_OFF=yes stops new keepers (Settings › Secrets and variables › Actions › Variables);
+# cancel a running one by hand.
+#
+# Dispatched runs use this file as it is on main; the keeper's script is the "scripts" branch's (main).
+on:
+  workflow_dispatch:
+    inputs:
+      relay:
+        description: "yes when started by the keeper before it ends"
+        default: "no"
+      scripts:
+        description: "the branch whose ci/keeper.sh runs (main; a test branch to try a change to it)"
+        default: "main"
+
+permissions:
+  contents: write
+  checks: write
+  actions: write
+
+jobs:
+  # On Linux, which starts at once: whether a Mac is to be asked for. Not while another keeper waits for one, nor while
+  # one is in its loop (unless this is that one's relay).
+  need:
+    runs-on: ubuntu-latest
+    outputs:
+      start: ${{ steps.n.outputs.start }}
+    steps:
+      - id: n
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELAY: ${{ github.event.inputs.relay || 'no' }}
+          SCRIPTS: ${{ github.event.inputs.scripts || 'main' }}
+          KEEPER_OFF: ${{ vars.KEEPER_OFF }}
+        run: |
+          set +e  # a failed lookup (no keeper yet, a busy API) must not end the step
+          waiting=0 running=0
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/keeper.yml/runs?per_page=20" \
+                --jq ".workflow_runs[] | select(.id != $GITHUB_RUN_ID and .status != \"completed\") | .id"); do
+            for s in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '.jobs[] | select(.name=="keeper") | .status'); do
+              case $s in in_progress) running=$((running + 1)) ;; queued|waiting|pending) waiting=$((waiting + 1)) ;; esac
+            done
+          done
+          start=yes
+          [ "$waiting" -gt 0 ] && start=no
+          [ "$running" -gt 0 ] && [ "$RELAY" != yes ] && start=no
+          [ "$KEEPER_OFF" = yes ] && { start=no; echo "keepers are off (KEEPER_OFF)"; }
+          gh api "repos/$GITHUB_REPOSITORY/contents/ci/keeper.sh?ref=$SCRIPTS" >/dev/null 2>&1 || { start=no; echo "no ci/keeper.sh on $SCRIPTS"; }
+          echo "keepers waiting $waiting, in their loop $running, relay $RELAY: start $start"
+          echo "start=$start" >> "$GITHUB_OUTPUT"
+
+  keeper:
+    needs: need
+    if: needs.need.outputs.start == 'yes'
+    runs-on: xcode-27
+    timeout-minutes: 350
+    outputs:
+      ended: ${{ steps.keep.outputs.ended }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.scripts || 'main' }}
+          fetch-depth: 0
+          submodules: recursive
+      - name: Xcode
+        run: xcodebuild -version
+      - uses: actions/cache/restore@v4
+        with:
+          path: build/device
+          key: dd-device-xcode27-keeper-${{ github.run_id }}
+          restore-keys: dd-device-
+      - uses: actions/cache/restore@v4
+        with:
+          path: build/sim
+          key: dd-sim-test-xcode27-keeper-${{ github.run_id }}
+          restore-keys: dd-sim-test-
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/xcodegen-2.49.0
+          key: xcodegen-2.49.0
+      - name: Keep
+        id: keep
+        env:
+          SCRIPTS: ${{ github.event.inputs.scripts || 'main' }}
+        run: |
+          cp ci/keeper.sh "$RUNNER_TEMP/"
+          sh "$RUNNER_TEMP/keeper.sh"
+      # the build folders as they are now, for the next keeper or Mac job
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: build/device
+          key: dd-device-xcode27-keeper-${{ github.run_id }}
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: build/sim
+          key: dd-sim-test-xcode27-keeper-${{ github.run_id }}
+
+  # On Linux once the keeper's job has ended. If it never got a Mac, or ended with no keeper after it, another is
+  # started, so a gap closes by itself. Not after a keeper that ended for want of pushes (the next push starts one), nor
+  # one stopped by hand while in its loop, nor with KEEPER_OFF=yes.
+  again:
+    needs: [need, keeper]
+    if: always() && needs.need.outputs.start == 'yes' && needs.keeper.outputs.ended != 'idle' && vars.KEEPER_OFF != 'yes'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.keeper.result }}
+          SCRIPTS: ${{ github.event.inputs.scripts || 'main' }}
+        run: |
+          set +e  # a failed lookup (no keeper yet, a busy API) must not end the step
+          kept=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '[.jobs[] | select(.name=="keeper") | .steps[]? | select(.name=="Keep" and .conclusion != "skipped" and .status != "queued")] | length')
+          echo "keeper job: $RESULT, its loop ran: ${kept:-0}"
+          if [ "$RESULT" = cancelled ] && [ "${kept:-0}" -gt 0 ]; then echo "stopped by hand in its loop: none started"; exit 0; fi
+          others=0
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/keeper.yml/runs?per_page=10" --jq ".workflow_runs[] | select(.id != $GITHUB_RUN_ID and .status != \"completed\") | .id"); do
+            s=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '[.jobs[] | select(.name=="keeper") | .status] | first // "none"')
+            case $s in in_progress|queued|waiting|pending|none) others=$((others + 1)) ;; esac
+          done
+          if [ "$others" -gt 0 ]; then echo "another keeper is in its loop or on its way: none started"; exit 0; fi
+          gh workflow run keeper.yml -R "$GITHUB_REPOSITORY" --ref main -f scripts="$SCRIPTS"
+          echo "no keeper after this one: started another"
