@@ -57,7 +57,7 @@ jobs:
   keeper:
     needs: need
     if: needs.need.outputs.start == 'yes'
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 350
     outputs:
       ended: ${{ steps.keep.outputs.ended }}
@@ -70,17 +70,17 @@ jobs:
           ref: ${{ github.event.inputs.scripts || 'main' }}
           fetch-depth: 0
           submodules: recursive
-      - name: Xcode
-        run: xcodebuild -version
+      - name: Xcode 26.6
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app && xcodebuild -version
       - uses: actions/cache/restore@v4
         with:
           path: build/device
-          key: dd-device-xcode27-keeper-${{ github.run_id }}
+          key: dd-device-xcode26.6-keeper-${{ github.run_id }}
           restore-keys: dd-device-
       - uses: actions/cache/restore@v4
         with:
           path: build/sim
-          key: dd-sim-test-xcode27-keeper-${{ github.run_id }}
+          key: dd-sim-test-xcode26.6-keeper-${{ github.run_id }}
           restore-keys: dd-sim-test-
       - uses: actions/cache@v4
         with:
@@ -98,12 +98,12 @@ jobs:
         if: always()
         with:
           path: build/device
-          key: dd-device-xcode27-keeper-${{ github.run_id }}
+          key: dd-device-xcode26.6-keeper-${{ github.run_id }}
       - uses: actions/cache/save@v4
         if: always()
         with:
           path: build/sim
-          key: dd-sim-test-xcode27-keeper-${{ github.run_id }}
+          key: dd-sim-test-xcode26.6-keeper-${{ github.run_id }}
 
   # On Linux once the keeper's job has ended. If it never got a Mac, or ended with no keeper after it, another is
   # started, so a gap closes by itself. Not after a keeper that ended for want of pushes (the next push starts one), nor

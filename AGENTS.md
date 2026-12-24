@@ -38,6 +38,8 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - Push `test/<name>`: builds the .ipa and tests. Push `main`: the same unless tested already, then a pre-release
   `v<version>` and altstore.json. One push per batch; don't push again while one runs. `[quick]` skips the tests on main.
 - The version is the top heading of WhatsNew.md.
+- Built on `macos-26` with Xcode 26.6, like Setpoint. LiveContainer uses `xcode-27`, where a booted simulator overloads the
+  Mac since the 16 December 2026 image (actions/runner-images#15553).
 - A keeper (`keeper.yml`, `ci/keeper.sh`) holds a Mac between pushes and ends after 45 minutes without one. The variable
   `KEEPER_OFF=yes` turns it off.
 - Read the result: `gh api repos/Seifonyx/Tandem/commits/<sha>/check-runs --jq '.check_runs[] | .name, .conclusion, .output.summary'`

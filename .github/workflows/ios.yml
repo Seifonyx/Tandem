@@ -76,7 +76,7 @@ jobs:
   ci:
     needs: route
     if: needs.route.outputs.mac == 'yes'
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 60
     env:
       GH_TOKEN: ${{ github.token }}
@@ -84,18 +84,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, submodules: recursive }
-      - name: Xcode
-        run: xcodebuild -version
+      - name: Xcode 26.6
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app && xcodebuild -version
       # Xcode's build folders from the last run (or keeper), so only what changed is compiled
       - uses: actions/cache@v4
         with:
           path: build/device
-          key: dd-device-xcode27-${{ github.sha }}
+          key: dd-device-xcode26.6-${{ github.sha }}
           restore-keys: dd-device-
       - uses: actions/cache@v4
         with:
           path: build/sim
-          key: dd-sim-test-xcode27-${{ github.sha }}
+          key: dd-sim-test-xcode26.6-${{ github.sha }}
           restore-keys: dd-sim-test-
       - uses: actions/cache@v4
         with:
