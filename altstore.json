@@ -1,0 +1,77 @@
+{
+  "name": "Tandem",
+  "identifier": "io.github.seifonyx.tandem.source",
+  "website": "https://github.com/Seifonyx/Tandem",
+  "subtitle": "Several apps at once, side by side",
+  "iconURL": "https://raw.githubusercontent.com/Seifonyx/Tandem/main/screenshots/AppIcon1024.png",
+  "tintColor": "1C2333",
+  "apps": [
+    {
+      "name": "Tandem",
+      "bundleIdentifier": "com.kdt.livecontainer",
+      "developerName": "Seifonyx, LiveContainer team",
+      "subtitle": "Several apps at once",
+      "localizedDescription": "Opens several apps at once, each filling the screen, and switches between them without stopping any of them.\n\nTandem is built on LiveContainer by the LiveContainer team, and installs in its place: the apps in it stay.",
+      "iconURL": "https://raw.githubusercontent.com/Seifonyx/Tandem/main/screenshots/AppIcon1024.png",
+      "tintColor": "1C2333",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "4.0.0",
+          "buildVersion": "4.0.0",
+          "date": "2026-12-24T19:53:30Z",
+          "localizedDescription": "• Full screen multitasking: each app fills the screen and the others stay open behind it.\n• Pull the small handle on the edge of the screen to slide to the app you used before. A short pull changes nothing.\n• Tap the handle, or pull and hold, to see every open app. Tap one to open it, swipe it up to close it.\n• Hold the handle to move it anywhere on either side.\n• Apps installed from a source in Tandem update by themselves on Wi-Fi. If an update fails, the installed version stays.\n• Other apps with a newer version in your sources are listed above your apps. Hold one to stop its updates.\n• Switching no longer takes over the sound, which could pause music playing in another app.\n\nBuild 910",
+          "downloadURL": "https://github.com/Seifonyx/Tandem/releases/download/v4.0.0/Tandem.ipa",
+          "size": 3153334,
+          "minOSVersion": "15.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.developer.healthkit",
+          "com.apple.developer.healthkit.access",
+          "com.apple.developer.healthkit.background-delivery",
+          "com.apple.developer.kernel.increased-memory-limit",
+          "com.apple.security.application-groups",
+          "get-task-allow",
+          "keychain-access-groups"
+        ],
+        "privacy": {
+          "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
+          "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
+          "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
+          "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
+          "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
+          "NSCalendarsFullAccessUsageDescription": "The guest app is requesting for this permission.",
+          "NSCalendarsWriteOnlyAccessUsageDescription": "The guest app is requesting for this permission.",
+          "NSCameraUsageDescription": "The guest app is requesting for this permission.",
+          "NSContactsUsageDescription": "The guest app is requesting for this permission.",
+          "NSFaceIDUsageDescription": "The guest app is requesting for this permission.",
+          "NSFallDetectionUsageDescription": "The guest app is requesting for this permission.",
+          "NSGKFriendListUsageDescription": "The guest app is requesting for this permission.",
+          "NSHealthClinicalHealthRecordsShareUsageDescription": "The guest app is requesting for this permission.",
+          "NSHealthShareUsageDescription": "The guest app is requesting for this permission.",
+          "NSHealthUpdateUsageDescription": "The guest app is requesting for this permission.",
+          "NSHomeKitUsageDescription": "The guest app is requesting for this permission.",
+          "NSIdentityUsageDescription": "The guest app is requesting for this permission.",
+          "NSLocalNetworkUsageDescription": "The guest app is requesting for this permission.",
+          "NSLocationAlwaysAndWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+          "NSLocationUsageDescription": "The guest app is requesting for this permission.",
+          "NSLocationWhenInUseUsageDescription": "The guest app is requesting for this permission.",
+          "NSMicrophoneUsageDescription": "The guest app is requesting for this permission.",
+          "NSMotionUsageDescription": "The guest app is requesting for this permission.",
+          "NSNearbyInteractionAllowOnceUsageDescription": "The guest app is requesting for this permission.",
+          "NSNearbyInteractionUsageDescription": "The guest app is requesting for this permission.",
+          "NSPhotoLibraryAddUsageDescription": "The guest app is requesting for this permission.",
+          "NSPhotoLibraryUsageDescription": "The guest app is requesting for this permission.",
+          "NSRemindersFullAccessUsageDescription": "The guest app is requesting for this permission.",
+          "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
+          "NSSiriUsageDescription": "The guest app is requesting for this permission.",
+          "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
+          "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
+        }
+      }
+    }
+  ],
+  "news": []
+}
