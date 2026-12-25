@@ -66,6 +66,10 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - Nothing in it is made for one particular site, and it blocks no ads.
 
 ## Build, test and release
+- The tests' pictures are on the commit right after a run, as check runs "pictures" (`ci/pictures.py`): lines of
+  `<test>/<name> <base64 JPEG>`.
+- A web view's own swipe back does nothing on the simulator when a test makes it, not even on a plain WKWebView. The website
+  app has one of its own there; on an iPhone it is Apple's, so that one can only be tried on a phone.
 - Push `test/<name>`: builds the .ipa and tests. Push `main`: the same unless tested already, then a pre-release
   `v<version>` and altstore.json. One push per batch; don't push again while one runs. `[quick]` skips the tests on main.
 - The version is the top heading of WhatsNew.md.

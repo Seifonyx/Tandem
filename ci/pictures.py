@@ -17,10 +17,10 @@ for test in tests:
         if name.lower().endswith((".png", ".jpg", ".jpeg", ".heic")):
             label = test.get("testIdentifier", "?").split("/")[-1].strip("()") + "/" + one.get("suggestedHumanReadableName", name)
             # those of a test that failed first
-            found.append((not one.get("isAssociatedWithFailure", False), "no way" not in label, label.replace(" ", "_"), os.path.join(folder, name)))
+            found.append((not one.get("isAssociatedWithFailure", False), label.replace(" ", "_"), os.path.join(folder, name)))
 texts = [""]
 with tempfile.TemporaryDirectory() as small:
-    for i, (_, _, label, path) in enumerate(sorted(found)):
+    for i, (_, label, path) in enumerate(sorted(found)):
         out = os.path.join(small, "%d.jpg" % i)
         subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "35", "-Z", "760", path, "--out", out], capture_output=True, timeout=30)
         if not os.path.exists(out):
