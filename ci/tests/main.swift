@@ -81,6 +81,10 @@ check("last alive before the return", StageEnd.wasAway(isAway: false, returned: 
 check("ended long after the return", !StageEnd.wasAway(isAway: false, returned: noon - 60, lastAlive: noon - 2, now: noon)
     && !StageEnd.wasAway(isAway: false, returned: nil, lastAlive: noon - 2, now: noon))
 
+// the clock and battery
+check("light and dark as the app asks", StageBar(1).isLight == true && StageBar(3).isLight == false && !StageBar(1).isHidden)
+check("hidden only when it surely asks for it", StageBar(3 + 16).isHidden && !StageBar(16).isHidden && StageBar(0) == StageBar(16))
+
 // the cards of the switcher
 let cards = StageCards(size: CGSize(width: 390, height: 844), count: 3)
 check("the first card rests in the middle", cards.offset(of: 0, scroll: 0) == 0)

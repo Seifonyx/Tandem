@@ -877,7 +877,7 @@ import UIKit
 
     // MARK: - The status bar
 
-    /// Looks a few times a second what the app on screen asks for: cheap, and it needs nothing from the app.
+    /// Looks a few times a second what the app on screen asks for.
     private func followStatusBar() {
         statusBarTimer?.invalidate()
         statusBarTimer = nil
@@ -891,9 +891,14 @@ import UIKit
                 self.statusBar.show(.lightContent, isHidden: false)
                 return
             }
-            let style = scene.appStatusBarStyle, isHidden = scene.appStatusBarHidden
-            self.statusBar.show(style == 1 ? .lightContent : style == 3 ? .darkContent : .default, isHidden: isHidden)
-            let line = "status bar: \(app.name) asks for \(style)\(isHidden ? ", hidden" : "")"
+            let bar = scene.appStatusBar
+            var style = UIStatusBarStyle.default, asked = "can't be asked"
+            if let isLight = bar.isLight {
+                style = isLight ? .lightContent : .darkContent
+                asked = isLight ? "light" : "dark"
+            }
+            self.statusBar.show(style, isHidden: bar.isHidden)
+            let line = "status bar: \(app.name) \(asked)\(bar.isHidden ? ", hidden" : "")"
             if line != self.loggedStatusBar {
                 self.loggedStatusBar = line
                 self.log(line)

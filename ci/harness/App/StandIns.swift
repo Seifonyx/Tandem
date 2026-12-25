@@ -49,8 +49,7 @@ public final class AppSceneViewController: UIViewController {
     let content = CountingView()
     var bundleId: String!
     /// Music asks for a light status bar, the others for a dark one.
-    var appStatusBarStyle: Int { bundleId == "Music" ? 1 : 3 }
-    var appStatusBarHidden: Bool { false }
+    var appStatusBar: StageBar { StageBar(bundleId == "Music" ? 1 : 3) }
     public override func loadView() { view = StageContentView() }
     public override func viewDidLoad() {
         super.viewDidLoad()

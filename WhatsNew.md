@@ -2,15 +2,14 @@
 
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
-## 4.0.4
-- Every app can update by itself: Tandem now also updates apps from their GitHub page, Vesper and TagLens included.
-- An app that was open when its update came is updated as soon as you close it.
-- An app Tandem can't update yet says so above your apps: tap Add link once. Settings lists where each app updates from.
-
 ## 4.0.3
 - Add a website: tap + above your apps and paste a link. The website becomes an app of its own, full screen, with its own icon, card and sign-ins.
 - A website you added opens where you left it: the same page, at the same place on it. Switching apps never loads it again.
 - Links to other sites open in Safari, and a page that wants to open one by itself has to ask.
+- Every app can update by itself: Tandem now also updates apps from their GitHub page, Vesper and TagLens included.
+- An app that was open when its update came is updated as soon as you close it.
+- An app Tandem can't update yet says so above your apps: tap Add link once. Settings lists where each app updates from.
+- The clock, Wi-Fi and battery no longer disappear when you open an app.
 
 ## 4.0.2
 - Apps you leave open stay open: iOS no longer ends them because one of their files was in use when you left Tandem.

@@ -42,17 +42,30 @@ import UIKit
     }
 
     private static func lastSeen(_ uuid: String) -> StageLastSeen? {
+        guard let state = Self.state(of: uuid), state.alive > 0 else { return nil }
+        return StageLastSeen(
+            alive: Date(timeIntervalSince1970: state.alive),
+            background: state.background > 0 ? Date(timeIntervalSince1970: state.background) : nil,
+            isPlaying: state.playing != 0, files: Int(state.marked))
+    }
+
+    /// What the app in this container last wrote down.
+    static func state(of uuid: String) -> TDAppState? {
         for folder in [LCPath.dataPath, LCPath.lcGroupDataPath] {
             let file = folder.appendingPathComponent(uuid).appendingPathComponent(TD_APP_STATE_FILE)
             guard let data = try? Data(contentsOf: file), data.count >= MemoryLayout<TDAppState>.size else { continue }
             var state = TDAppState()
             withUnsafeMutableBytes(of: &state) { _ = data.copyBytes(to: $0) }
-            guard state.magic == UInt32(TD_APP_STATE_MAGIC), state.alive > 0 else { continue }
-            return StageLastSeen(
-                alive: Date(timeIntervalSince1970: state.alive),
-                background: state.background > 0 ? Date(timeIntervalSince1970: state.background) : nil,
-                isPlaying: state.playing != 0, files: Int(state.marked))
+            if state.magic == UInt32(TD_APP_STATE_MAGIC) { return state }
         }
         return nil
+    }
+}
+
+@available(iOS 16.0, *)
+extension AppSceneViewController {
+    @MainActor var appStatusBar: StageBar {
+        guard let uuid: String = dataUUID, let state = StageServices.state(of: uuid) else { return StageBar(0) }
+        return StageBar(state.bar)
     }
 }

@@ -83,6 +83,23 @@ struct StageOrder {
     }
 }
 
+/// How an app wants the clock and battery at the top, as it wrote it down (TDAppState.bar).
+struct StageBar: Equatable {
+    /// Nil when it can't be told: then it is what fits Tandem.
+    var isLight: Bool?
+    var isHidden: Bool
+
+    /// Hidden only for an app that surely asks for it.
+    init(_ written: UInt32) {
+        switch written & 15 {
+        case 1: isLight = true
+        case 3: isLight = false
+        default: isLight = nil
+        }
+        isHidden = isLight != nil && written & 16 != 0
+    }
+}
+
 /// How an app was doing when it was last heard of.
 struct StageLastSeen {
     var alive: Date

@@ -84,10 +84,13 @@ static BOOL isPlaying(void) {
     }
 }
 
+void TDStatusBarStart(TDAppState *state);
+
 void TDSuspendGuardStart(void) {
     guardQueue = dispatch_queue_create("io.github.seifonyx.tandem.guard", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0));
     markedFiles = [NSMutableSet set];
     openState();
+    TDStatusBarStart(state);
 
     guardTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, guardQueue);
     dispatch_source_set_timer(guardTimer, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), 3 * NSEC_PER_SEC, NSEC_PER_SEC);

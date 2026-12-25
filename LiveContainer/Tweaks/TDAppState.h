@@ -12,6 +12,7 @@
 
 #define TD_APP_STATE_FILE ".tandem-state"
 #define TD_APP_STATE_MAGIC 0x54444131u
+#define TD_BAR_HIDDEN 16
 
 typedef struct {
     uint32_t magic;
@@ -23,6 +24,9 @@ typedef struct {
     /// Seconds since 1970: the last sign of life (every 3 seconds), and when it was last told Tandem left the screen.
     double alive;
     double background;
+    /// How it wants the clock and battery: 0 when it can't be told, else 1 for light or 3 for dark (as UIStatusBarStyle),
+    /// plus TD_BAR_HIDDEN.
+    uint32_t bar;
 } TDAppState;
 
 #endif

@@ -390,26 +390,6 @@
     });
 }
 
-- (id)appClientSetting:(NSString *)key {
-    @try {
-        id scene = self.presenter.scene;
-        if(![scene respondsToSelector:NSSelectorFromString(@"clientSettings")]) return nil;
-        id settings = [scene valueForKey:@"clientSettings"];
-        return [settings respondsToSelector:NSSelectorFromString(key)] ? [settings valueForKey:key] : nil;
-    } @catch(NSException *exception) {
-        return nil;
-    }
-}
-
-- (NSInteger)appStatusBarStyle {
-    NSNumber *style = [self appClientSetting:@"statusBarStyle"];
-    return style ? style.integerValue : -1;
-}
-
-- (BOOL)appStatusBarHidden {
-    return [[self appClientSetting:@"statusBarHidden"] boolValue];
-}
-
 - (void)setBackgroundNotificationEnabled:(bool)enabled {
     if(self.usesHostingControllerAPI) {
         /// Issue with new API: FBSSceneObserver takes priority over to send UIApplicationWillResignActiveNotification regressed #942,
