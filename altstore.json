@@ -17,6 +17,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "4.0.1",
+          "buildVersion": "4.0.1",
+          "date": "2026-12-25T02:07:32Z",
+          "localizedDescription": "• Apps installed from a source also update while Tandem is closed. iOS picks the moment, usually while charging on Wi-Fi.\n• A notification says which apps were updated in the background.\n• When a new Tandem is out, it is listed above your apps. Its button hands the update to AltStore.\n• An app you open while its update downloads keeps its version, and is updated after you close it.\n\nBuild 912",
+          "downloadURL": "https://github.com/Seifonyx/Tandem/releases/download/v4.0.1/Tandem.ipa",
+          "size": 3166793,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "4.0.0",
           "buildVersion": "4.0.0",
           "date": "2026-12-24T19:53:30Z",
