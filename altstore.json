@@ -17,6 +17,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "4.0.2",
+          "buildVersion": "4.0.2",
+          "date": "2026-12-25T15:38:30Z",
+          "localizedDescription": "• Apps you leave open stay open: iOS no longer ends them because one of their files was in use when you left Tandem.\n• An app that iOS closed keeps its card and opens again when you go back to it. After Tandem itself was closed, the apps you had open are still there.\n• Picture in picture: the button above an app's card shows that app in a small window over everything else.\n• The clock and battery at the top take the colour the app on screen asks for.\n\nBuild 915",
+          "downloadURL": "https://github.com/Seifonyx/Tandem/releases/download/v4.0.2/Tandem.ipa",
+          "size": 3200196,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "4.0.1",
           "buildVersion": "4.0.1",
           "date": "2026-12-25T02:07:32Z",
