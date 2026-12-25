@@ -40,7 +40,7 @@ final class WidgetTests: XCTestCase {
         app.launch()
         func waitFor(_ text: String, line: UInt = #line) {
             let label = app.staticTexts.matching(NSPredicate(format: "identifier == 'feed' AND label CONTAINS %@", text)).firstMatch
-            XCTAssertTrue(label.waitForExistence(timeout: 12), "no \(text) in: \(app.staticTexts["feed"].label)", line: line)
+            XCTAssertTrue(label.waitForExistence(timeout: 12), "no \(text) in: \(app.staticTexts["feed"].label.replacingOccurrences(of: "\n", with: " / "))", line: line)
         }
         waitFor("song Song, Artist, Album, 100, plays")
         waitFor("cover 320")

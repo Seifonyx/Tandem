@@ -34,6 +34,11 @@ static NSString *text(id value) {
 }
 static NSNumber *number(id value) { return [value isKindOfClass:NSNumber.class] && isfinite([value doubleValue]) ? value : nil; }
 
+/// The last thing that went wrong, for finding out later why a button did nothing.
+static void note(NSString *what) {
+    [[NSString stringWithFormat:@"%@ %@\n", NSDate.date, what] writeToFile:pathOf(@"problem.txt") atomically:YES encoding:NSUTF8StringEncoding error:nil];
+}
+
 /// Asked before anything is written: the folder can go while the app is open.
 static BOOL mayWrite(void) {
     static NSDate *seen;
@@ -227,11 +232,15 @@ static void hearPlayHandlers(void) {
 static BOOL press(NSString *name) {
     id center = [NSClassFromString(@"MPRemoteCommandCenter") valueForKey:@"sharedCommandCenter"];
     id command = [center valueForKey:name];
-    if(!command || !playHandlers) return NO;
+    if(!command || !playHandlers) {
+        note([NSString stringWithFormat:@"%@: command %d, handlers %d", name, command != nil, playHandlers != nil]);
+        return NO;
+    }
     NSArray<TDPlayHandler *> *list;
     @synchronized(playHandlers) { list = [[playHandlers objectForKey:command] copy]; }
-    id event = [NSClassFromString(@"MPRemoteCommandEvent") new];
-    @try { [event setValue:command forKey:@"command"]; } @catch(NSException *exception) {}
+    // it can't be made with init outside MediaPlayer; an app hardly looks at more than its command
+    id event = [NSClassFromString(@"MPRemoteCommandEvent") alloc];
+    @try { [event setValue:command forKey:@"command"]; } @catch(NSException *exception) { note(exception.reason); }
     BOOL isDone = NO;
     for(TDPlayHandler *handler in list) {
         if(handler.block) {
@@ -242,6 +251,7 @@ static BOOL press(NSString *name) {
             isDone = YES;
         }
     }
+    if(!isDone) note([NSString stringWithFormat:@"%@: %lu handlers, none could be asked", name, (unsigned long)list.count]);
     return isDone;
 }
 
@@ -419,6 +429,7 @@ static void attempt(NSString *what, int left) {
             isDone = control(what);
         }
     } @catch(NSException *exception) {
+        note([NSString stringWithFormat:@"%@: %@", what, exception.reason]);
         return;
     }
     BOOL isSkip = [what isEqualToString:@"next"] || [what isEqualToString:@"previous"] || [what isEqualToString:@"toggle"];

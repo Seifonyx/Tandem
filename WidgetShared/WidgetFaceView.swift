@@ -121,9 +121,9 @@ struct WidgetFaceView: View {
     private func words(lines: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             if let note = face.note { Text(note).font(.caption2.weight(.semibold)).foregroundStyle(.white.opacity(0.7)).lineLimit(1) }
-            Text(face.title).font(size == .small ? .subheadline.weight(.semibold) : .headline).lineLimit(face.controls.isEmpty ? lines : 1)
+            Text(face.title).font(size == .small ? .subheadline.weight(.semibold) : .headline).lineLimit(face.controls.isEmpty || size == .large ? lines : 1)
             if let text = face.text {
-                Text(text).font(.footnote).foregroundStyle(.white.opacity(0.75)).lineLimit(face.controls.isEmpty ? lines : 1)
+                Text(text).font(.footnote).foregroundStyle(.white.opacity(0.75)).lineLimit(face.controls.isEmpty || size == .large ? lines : 1)
             }
         }
         .foregroundStyle(.white)

@@ -150,6 +150,7 @@ final class FeedScreen: UIViewController {
             "alert \(feed?.alert?.title ?? "-"), \(feed?.alert?.body ?? "-"), badge \(feed?.badge ?? 0)",
             "piece \(piece == nil ? "no" : "yes")",
             "pressed \(presses.joined(separator: ",")) \(Self.shortcut)",
+            "problem \((try? String(contentsOf: folder.appendingPathComponent("problem.txt"), encoding: .utf8)) ?? "none")",
             "folder \(FileManager.default.fileExists(atPath: folder.path) ? "there" : "gone")",
         ].joined(separator: "\n")
     }
