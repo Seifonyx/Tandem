@@ -268,6 +268,10 @@
 }
 
 - (void)minimizeWindowPiP {
+    if(_isStage) {
+        [StageManager.shared floatStarted:self];
+        return;
+    }
     [UIView animateWithDuration:0.3 delay:0 options:UIViewAnimationOptionCurveEaseInOut animations:^{
         self.view.alpha = 0;
     } completion:^(BOOL finished) {
@@ -276,6 +280,8 @@
 }
 
 - (void)unminimizeWindowPiP {
+    // full screen: StageManager is told once it has ended, and how
+    if(_isStage) return;
     [UIView animateWithDuration:0.3 delay:0 options:UIViewAnimationOptionCurveEaseInOut animations:^{
         self.view.hidden = NO;
         self.view.alpha = 1;
@@ -333,10 +339,8 @@
     BOOL skipTerminationScreen = [NSUserDefaults.lcSharedDefaults boolForKey:@"LCSkipTerminatedScreen"];
     BOOL isManual = _isAppTerminationRequested;
     if(_isStage) {
+        // it also opens the app again when iOS closed it
         [StageManager.shared appExitedWithUuid:self.dataUUID view:self.view];
-        if(skipTerminationScreen) {
-            [MultitaskRelaunchManager scheduleRelaunchIfNeededWithBundleId:self.appSceneVC.bundleId dataUUID:self.dataUUID isManualTermination:isManual];
-        }
         return;
     }
     if(isManual || skipTerminationScreen) {

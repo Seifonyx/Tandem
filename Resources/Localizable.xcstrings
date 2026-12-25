@@ -183,7 +183,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Each app fills the screen and the others stay open behind it. Pull the handle on the edge of the screen to go to the app you used before. Tap it, or pull and hold, to see every open app. Hold it to move it."
+            "value" : "Each app fills the screen and the others stay open behind it. Pull the handle on the edge of the screen to go to the app you used before. Tap it, or pull and hold, to see every open app. Hold it to move it. An app that iOS closed opens again when you go back to it. The button above an app’s card shows it in a small window."
           }
         }
       }
@@ -206,6 +206,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "All apps"
+          }
+        }
+      }
+    },
+    "td.stage.reopen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to open"
+          }
+        }
+      }
+    },
+    "td.stage.smallWindow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Small window"
           }
         }
       }

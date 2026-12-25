@@ -27,7 +27,7 @@ enum TandemLog {
 
 extension String {
     var loc: String {
-        ["td.stage.handle": "Switch apps", "td.stage.home": "All apps"][self] ?? self
+        ["td.stage.handle": "Switch apps", "td.stage.home": "All apps", "td.stage.reopen": "Tap to open", "td.stage.smallWindow": "Small window"][self] ?? self
     }
 }
 
@@ -47,6 +47,10 @@ extension String {
 
 public final class AppSceneViewController: UIViewController {
     let content = CountingView()
+    var bundleId: String!
+    /// Music asks for a light status bar, the others for a dark one.
+    var appStatusBarStyle: Int { bundleId == "Music" ? 1 : 3 }
+    var appStatusBarHidden: Bool { false }
     public override func loadView() { view = StageContentView() }
     public override func viewDidLoad() {
         super.viewDidLoad()
@@ -81,11 +85,12 @@ final class CountingView: UIView {
 }
 
 public final class DecoratedAppSceneViewController: UIViewController {
-    let appSceneVC = AppSceneViewController()
+    let appSceneVC: AppSceneViewController! = AppSceneViewController()
     let name: String
     init(name: String, color: UIColor) {
         self.name = name
         super.init(nibName: nil, bundle: nil)
+        appSceneVC.bundleId = name
         view.backgroundColor = color
         view.layer.masksToBounds = true
         addChild(appSceneVC)

@@ -51,6 +51,8 @@ with tempfile.TemporaryDirectory() as tmp:
             print("ZSign in the app:", found)  # Vesper's updater looks for it; upstream has moved to another signer
             continue
         check("%s is in the app" % framework, found)
+    shared = open(os.path.join(app, "Frameworks", "LiveContainerShared.framework", "LiveContainerShared"), "rb").read()
+    check("open apps let iOS pause them with a file locked", b"io.github.seifonyx.tandem.guard" in shared and b"can-suspend-locked" in shared)
     entitlements -= {"application-identifier", "com.apple.developer.team-identifier"}
     json.dump({"entitlements": sorted(entitlements), "privacy": privacy},
               open(os.path.join(os.path.dirname(os.path.abspath(ipa)), "permissions.json"), "w"), indent=2)

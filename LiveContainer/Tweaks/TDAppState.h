@@ -1,0 +1,28 @@
+//
+//  TDAppState.h
+//  Tandem
+//
+//  What an open app leaves behind for Tandem, in .tandem-state in its container. It is a page of shared memory, so it
+//  costs no writing and is still right after iOS ends the app without a word.
+//
+#ifndef TDAppState_h
+#define TDAppState_h
+
+#include <stdint.h>
+
+#define TD_APP_STATE_FILE ".tandem-state"
+#define TD_APP_STATE_MAGIC 0x54444131u
+
+typedef struct {
+    uint32_t magic;
+    int32_t pid;
+    /// Files iOS was told may stay locked while the app is paused.
+    uint32_t marked;
+    /// 1 while the app says that it is playing something.
+    uint32_t playing;
+    /// Seconds since 1970: the last sign of life (every 3 seconds), and when it was last told Tandem left the screen.
+    double alive;
+    double background;
+} TDAppState;
+
+#endif

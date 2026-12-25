@@ -8,6 +8,7 @@
 #include "AppSceneViewController.h"
 #include "DecoratedAppSceneViewController.h"
 #include "../../LiveContainer/utils.h"
+#import "LiveContainerSwiftUI-Swift.h"
 
 API_AVAILABLE(ios(16.0))
 @interface PiPManager()
@@ -15,6 +16,9 @@ API_AVAILABLE(ios(16.0))
 @property(nonatomic, strong) AVPictureInPictureVideoCallViewController *pipVideoCallViewController;
 @property(nonatomic, strong) AVPictureInPictureController *pipController;
 @property(nonatomic) AppSceneViewController* displayingVC;
+/// Full screen mode: started once the one before it has ended.
+@property(nonatomic) AppSceneViewController* nextVC;
+@property(nonatomic) BOOL restores;
 @end
 
 
@@ -45,14 +49,20 @@ static PiPManager* sharedInstance = nil;
 }
 
 /// Taking over the sound stops whatever another app is playing. Only picture in picture needs it, so it happens when that
-/// starts: this object is also made just to ask whether an app is in picture in picture, when switching to one.
+/// starts, beside whatever is playing. This object is also made just to ask whether an app is in picture in picture, when switching to one.
 - (void)takeOverSound {
     NSError* error = nil;
-    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback error:&error];
+    [[AVAudioSession sharedInstance] setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:&error];
     [[AVAudioSession sharedInstance] setActive:YES withOptions:1 error:&error];
 }
 
 - (void)startPiPWithVC:(AppSceneViewController*)vc {
+    if(StageManager.isEnabled && self.isPiP) {
+        self.nextVC = vc;
+        [self.pipController stopPictureInPicture];
+        return;
+    }
+    self.restores = NO;
     [self takeOverSound];
     [self.pipController stopPictureInPicture];
     if(self.displayingVC) {
@@ -86,6 +96,30 @@ static PiPManager* sharedInstance = nil;
 
 - (void)stopPiP {
     [self.pipController stopPictureInPicture];
+}
+
+- (void)stopPiPAndRestore:(BOOL)restore {
+    self.restores = restore;
+    [self.pipController stopPictureInPicture];
+}
+
+- (void)pictureInPictureController:(AVPictureInPictureController *)pictureInPictureController restoreUserInterfaceForPictureInPictureStopWithCompletionHandler:(void (^)(BOOL restored))completionHandler {
+    self.restores = YES;
+    completionHandler(YES);
+}
+
+/// Full screen mode: the app has its view back. Nothing is kept, or leaving Tandem would start the small window again.
+- (void)endStage {
+    DecoratedAppSceneViewController *ended = self.displayingDecoratedVC;
+    BOOL restores = self.restores;
+    self.displayingVC = nil;
+    self.pipController = nil;
+    self.pipVideoCallViewController = nil;
+    self.restores = NO;
+    if(ended) [StageManager.shared floatEnded:ended restore:restores];
+    AppSceneViewController *next = self.nextVC;
+    self.nextVC = nil;
+    if(next) [self startPiPWithVC:next];
 }
 
 // PIP delegate
@@ -126,6 +160,10 @@ static PiPManager* sharedInstance = nil;
     [self.displayingDecoratedVC updateVerticalConstraints];
     
     self.pipVideoCallContentView.transform = CGAffineTransformIdentity;
+    if(StageManager.isEnabled) {
+        [self endStage];
+        return;
+    }
     if([NSUserDefaults.lcSharedDefaults boolForKey:@"LCAutoEndPiP"]) {
         self.pipController = nil;
         self.pipVideoCallViewController = nil;
@@ -135,9 +173,17 @@ static PiPManager* sharedInstance = nil;
 
 - (void)pictureInPictureController:(AVPictureInPictureController *)pictureInPictureController failedToStartPictureInPictureWithError:(NSError *)error {
     NSLog(@"%@", error.description);
+    if(StageManager.isEnabled) {
+        [TandemLog write:[NSString stringWithFormat:@"small window: iOS refused: %@", error.localizedDescription]];
+        self.displayingVC.shouldIgnoreSceneUpdates = NO;
+        // it may have been on its way already
+        self.restores = YES;
+        if(self.displayingVC) [self pictureInPictureControllerDidStopPictureInPicture:pictureInPictureController];
+    }
 }
 
 - (void)observeValueForKeyPath:(NSString*)keyPath ofObject:(NSObject*)object change:(NSDictionary<NSString *,id> *) change context:(void *) context {
+    if(!self.displayingVC) return;
     CGRect rect = [change[@"new"] CGRectValue];
     CGFloat scale = self.displayingVC.usesHostingControllerAPI ? self.displayingVC.scaleRatio : 1;
     CGAffineTransform transform1 = CGAffineTransformScale(CGAffineTransformIdentity, rect.size.width / self.displayingVC.contentView.bounds.size.width/scale,rect.size.height /self.displayingVC.contentView.bounds.size.height/scale);

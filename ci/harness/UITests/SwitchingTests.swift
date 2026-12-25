@@ -41,6 +41,15 @@ final class SwitchingTests: XCTestCase {
         }
     }
 
+    private func waitUntil(_ what: String, file: StaticString = #filePath, line: UInt = #line, _ isSo: () -> Bool) {
+        let end = Date().addingTimeInterval(8)
+        while Date() < end {
+            if isSo() { return }
+            usleep(80_000)
+        }
+        XCTFail("waited until \(what), it is: \(state)", file: file, line: line)
+    }
+
     // MARK: what a finger does
 
     private var handle: XCUIElement { app.buttons["Switch apps"] }
@@ -60,6 +69,13 @@ final class SwitchingTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    private func goHome() {
+        handle.tap()
+        XCTAssertTrue(app.buttons["All apps"].waitForExistence(timeout: 3))
+        app.buttons["All apps"].tap()
+        waitFor("home")
     }
 
     /// Music open behind Browser, which is on screen.
@@ -156,6 +172,81 @@ final class SwitchingTests: XCTestCase {
         app.buttons["Stop Browser"].tap()
         waitFor("home")
         XCTAssertFalse(handle.isHittable, "the handle should go when nothing is open")
+    }
+
+    func testAnAppIOSClosedOpensAgainWhenItIsNext() {
+        openTwo()
+        goHome()
+        app.buttons["Lose Music"].tap()
+        pull()
+        waitFor("Browser")
+        XCTAssertNil(count("opens", "Music"), "Music opened before anyone went to it: \(state)")
+        handle.tap()
+        XCTAssertTrue(app.buttons["All apps"].waitForExistence(timeout: 3))
+        usleep(700_000)
+        picture("switcher with a closed app")
+        at(0.95, 0.5).tap()
+        waitFor("Music")
+        XCTAssertEqual(count("opens", "Music"), 2, state)
+        pull()
+        waitFor("Browser")
+        nothingNoticed(["Music", "Browser"])
+    }
+
+    func testAnAppIOSClosedWhileAwayIsBackOnScreen() {
+        app.buttons["Lose Browser when away"].tap()
+        openTwo()
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        waitUntil("Browser is open again") { self.count("opens", "Browser") == 2 }
+        waitFor("Browser")
+        pull()
+        waitFor("Music")
+        XCTAssertEqual(count("opens", "Music"), 1, state)
+    }
+
+    func testOpenAppsAreThereAfterTandemItselfWasClosed() {
+        openTwo()
+        sleep(1)
+        app.terminate()
+        app.launchArguments = ["-keep"]
+        app.launch()
+        waitFor("Browser")
+        pull()
+        waitFor("Music")
+    }
+
+    func testTheStatusBarFollowsTheApp() {
+        openTwo()
+        waitUntil("dark over Browser") { self.state.hasSuffix("bar 3") }
+        pull()
+        waitFor("Music")
+        waitUntil("light over Music") { self.state.hasSuffix("bar 1") }
+        picture("light status bar")
+        nothingNoticed(["Music", "Browser"])
+    }
+
+    func testTheSmallWindow() {
+        openTwo()
+        handle.tap()
+        XCTAssertTrue(app.buttons["All apps"].waitForExistence(timeout: 3))
+        usleep(700_000)
+        // each card has one; only the middle card's is on the screen
+        guard let button = app.buttons.matching(identifier: "Small window").allElementsBoundByIndex.first(where: { $0.isHittable }) else {
+            return XCTFail("no button for the small window")
+        }
+        button.tap()
+        waitFor("Music")
+        // Browser is in the small window: a pull goes past it
+        pull()
+        waitFor("home")
+        app.buttons["Open Browser"].tap()
+        waitFor("Browser")
+        XCTAssertEqual(count("opens", "Browser"), 1, state)
+        pull()
+        waitFor("Music")
+        nothingNoticed(["Music", "Browser"])
     }
 
     func testPullsInARushEndClean() {

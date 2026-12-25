@@ -27,6 +27,7 @@
 @property(nonatomic) NSString *sceneID;
 @property(nonatomic) NSExtension* extension;
 @property(nonatomic) bool isAppTerminationCleanUpCalled;
+@property(nonatomic) id processHandle;
 @end
 
 @implementation AppSceneViewController
@@ -131,6 +132,7 @@
     // At this point, the process is spawned and we're ready to create a scene to render in our app
     RBSProcessHandle* processHandle = [PrivClass(RBSProcessHandle) handleForPredicate:predicate error:nil];
     [manager registerProcessForAuditToken:processHandle.auditToken];
+    self.processHandle = processHandle;
     UIApplicationSceneSpecification *specification = [UIApplicationSceneSpecification specification];
     
     void (^updateSceneSettings)(id) = ^void(UIMutableApplicationSceneSettings *settings) {
@@ -350,6 +352,7 @@
         return;
     }
     _isAppTerminationCleanUpCalled = true;
+    [self logExitReason];
     dispatch_async(dispatch_get_main_queue(), ^{
         if(self.sceneID) {
             [[PrivClass(FBSceneManager) sharedInstance] destroyScene:self.sceneID withTransitionContext:nil];
@@ -369,6 +372,42 @@
         [self.delegate appSceneVCAppDidExit:self];
         [MultitaskManager unregisterMultitaskContainerWithContainer:self.dataUUID];
     });
+}
+
+/// iOS's own words for why the process ended, for the log. Private, so nothing depends on it.
+- (void)logExitReason {
+    id handle = self.processHandle;
+    NSString *name = self.bundleId;
+    if(!handle) return;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        NSString *reason = @"unknown";
+        @try {
+            if([handle respondsToSelector:NSSelectorFromString(@"lastExitContext")]) {
+                reason = [[handle valueForKey:@"lastExitContext"] description] ?: reason;
+            }
+        } @catch(NSException *exception) {}
+        [TandemLog write:[NSString stringWithFormat:@"ended: %@, iOS says: %@", name, reason]];
+    });
+}
+
+- (id)appClientSetting:(NSString *)key {
+    @try {
+        id scene = self.presenter.scene;
+        if(![scene respondsToSelector:NSSelectorFromString(@"clientSettings")]) return nil;
+        id settings = [scene valueForKey:@"clientSettings"];
+        return [settings respondsToSelector:NSSelectorFromString(key)] ? [settings valueForKey:key] : nil;
+    } @catch(NSException *exception) {
+        return nil;
+    }
+}
+
+- (NSInteger)appStatusBarStyle {
+    NSNumber *style = [self appClientSetting:@"statusBarStyle"];
+    return style ? style.integerValue : -1;
+}
+
+- (BOOL)appStatusBarHidden {
+    return [[self appClientSetting:@"statusBarHidden"] boolValue];
 }
 
 - (void)setBackgroundNotificationEnabled:(bool)enabled {

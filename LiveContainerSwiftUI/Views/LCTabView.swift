@@ -9,6 +9,7 @@ import Foundation
 import SwiftUI
 
 struct LCTabView: View {
+    @State private var restoredStage = false
     @State var errorShow = false
     @State var crashReportShow = false
     @State var errorInfo = ""
@@ -101,6 +102,12 @@ struct LCTabView: View {
             checkAndSaveBundleId()
             checkGetTaskAllow()
             checkPrivateContainerBookmark()
+            if #available(iOS 16.0, *), !restoredStage {
+                restoredStage = true
+                // an app opened by a link comes first
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                StageManager.shared.restore()
+            }
         }
         .onReceive(pub) { out in
             if let scene1 = sceneDelegate.window?.windowScene, let scene2 = out.object as? UIWindowScene, scene1 == scene2 {

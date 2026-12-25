@@ -42,5 +42,8 @@ API_AVAILABLE(ios(16.0))
 - (void)openURLScheme:(NSString *)urlString;
 - (void)handleStatusBarTapAction:(UIAction *)action;
 - (BOOL)usesHostingControllerAPI;
+/// What the app asks of the status bar, which Tandem's own screen draws: a UIStatusBarStyle, or -1 when it can't be read.
+@property(nonatomic, readonly) NSInteger appStatusBarStyle;
+@property(nonatomic, readonly) BOOL appStatusBarHidden;
 @end
 

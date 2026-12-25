@@ -45,6 +45,42 @@ check("pushing back cancels, however far it was", !StagePull.switches(distance: 
 check("no width, no switch", !StagePull.switches(distance: 300, velocity: 0, width: 0))
 check("progress stays between 0 and 1", StagePull.progress(distance: -20, width: width) == 0 && StagePull.progress(distance: 900, width: width) == 1)
 
+// the small window
+var three = StageOrder()
+["a", "b", "c"].forEach { three.open($0) }
+three.float("c")
+check("an app in the small window makes way for the one before it", three.current == "b" && three.floating == "c")
+check("a pull goes past the small window", three.pullTarget == .app("a") && three.reachable == ["b", "a"])
+three.open("c")
+check("back from the small window it is on screen", three.current == "c" && three.floating == nil)
+three.float("c"); three.land()
+check("closing the small window keeps the app open", three.current == "b" && three.reachable == ["b", "c", "a"])
+three.float("b"); three.close("b")
+check("an app that ends takes its small window along", three.floating == nil && !three.recents.contains("b"))
+var single = StageOrder()
+single.open("a"); single.float("a")
+check("the only app in the small window: home, and nowhere to pull to", single.place == .home && single.pullTarget == nil)
+
+// apps that iOS closed
+var kept = StageOrder()
+kept.open("a"); kept.remember("b"); kept.remember("a")
+check("an app from last time goes behind the open ones", kept.recents == ["a", "b"] && kept.current == "a")
+func ended(onScreen: Bool, away: Bool, can: Bool = true, reopened: TimeInterval? = nil) -> StageEnd {
+    StageEnd.of(onScreen: onScreen, whileAway: away, canReopen: can, reopenedFor: reopened)
+}
+check("closed while away: it comes back", ended(onScreen: true, away: true) == .asleep && ended(onScreen: false, away: true) == .asleep)
+check("closed behind another app: it keeps its card", ended(onScreen: false, away: false) == .asleep)
+check("ended in use: it goes", ended(onScreen: true, away: false) == .gone)
+check("a locked app never comes back by itself", ended(onScreen: true, away: true, can: false) == .gone)
+check("opened again and ended at once: not a third time", ended(onScreen: true, away: true, reopened: 4) == .gone
+    && ended(onScreen: true, away: true, reopened: 400) == .asleep)
+let noon = Date(timeIntervalSince1970: 1_800_000_000)
+check("ended while away", StageEnd.wasAway(isAway: true, returned: nil, lastAlive: nil, now: noon))
+check("heard of a moment after the return", StageEnd.wasAway(isAway: false, returned: noon - 1, lastAlive: nil, now: noon))
+check("last alive before the return", StageEnd.wasAway(isAway: false, returned: noon - 60, lastAlive: noon - 900, now: noon))
+check("ended long after the return", !StageEnd.wasAway(isAway: false, returned: noon - 60, lastAlive: noon - 2, now: noon)
+    && !StageEnd.wasAway(isAway: false, returned: nil, lastAlive: noon - 2, now: noon))
+
 // the cards of the switcher
 let cards = StageCards(size: CGSize(width: 390, height: 844), count: 3)
 check("the first card rests in the middle", cards.offset(of: 0, scroll: 0) == 0)

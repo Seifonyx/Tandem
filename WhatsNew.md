@@ -2,6 +2,12 @@
 
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
+## 4.0.2
+- Apps you leave open stay open: iOS no longer ends them because one of their files was in use when you left Tandem.
+- An app that iOS closed keeps its card and opens again when you go back to it. After Tandem itself was closed, the apps you had open are still there.
+- Picture in picture: the button above an app's card shows that app in a small window over everything else.
+- The clock and battery at the top take the colour the app on screen asks for.
+
 ## 4.0.1
 - Apps installed from a source also update while Tandem is closed. iOS picks the moment, usually while charging on Wi-Fi.
 - A notification says which apps were updated in the background.

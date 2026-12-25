@@ -31,8 +31,12 @@
 @end
 
 Dead10ccFix* fix = nil;
+void TDSuspendGuardStart(void);
 
 void initDead10ccFix(void) {
+    if(NSUserDefaults.isLiveProcess || NSUserDefaults.isSharedApp) {
+        TDSuspendGuardStart();
+    }
 
     if(NSUserDefaults.isLiveProcess) {
         fix = [[Dead10ccFix alloc] init];

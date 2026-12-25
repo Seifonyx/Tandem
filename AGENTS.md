@@ -19,9 +19,18 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - Only transforms move an app's view: never its size, its foreground state or its touches. A frame set while a view is
   transformed is wrong, so `updateMaximizedFrameWithSettings:` sets bounds and centre.
 - Hidden apps stay in the foreground state, so music goes on. It costs battery.
+- `LiveContainer/Tweaks/TDSuspendGuard.m`, in every open app: marks its open files so that iOS can pause it with one locked.
+  Without it iOS ended Vesper 2 seconds after Tandem was left (0xDEAD10CC, crash reports of 25 December 2026): every app's
+  files are in Tandem's container, and LiveContainer's own `Dead10ccFix` waits for a notification that LiveContainer has
+  switched off since iOS 18. It also leaves `.tandem-state` in the app's container: last sign of life, playing or not.
+- An app that ends while hidden or while Tandem is away keeps its card (`StageSleeper`) and opens again when it is on
+  screen (`StageEnd`). One that ends in use goes, as does a reopened one that ends within 10 seconds. Locked, hidden and JIT
+  apps are never remembered. `TDOpenApps` and `TDOnScreen` bring the cards back after Tandem itself ended.
+- `StageServices.swift` is what Stage needs from the rest of Tandem; `ci/harness` has stand-ins for it.
+- `StageStatusBar`: the app's colour is read from its scene's client settings 4 times a second.
 - `PiPManager` takes over the sound only when picture in picture starts. Doing it in `init` could pause an app's music on a
   switch (likely cause, read from the code; not proven on the phone yet).
-- Reading an app's screen, drawing its status bar colour and picture in picture aren't in this mode yet.
+- Picture in picture is the whole app, scaled down (LiveContainer's `PiPManager`). The app is out of the switcher meanwhile.
 
 ## Updates of the apps inside (LiveContainerSwiftUI/Updates)
 - `UpdateRules.swift`: the rules and the file swap, Foundation only. `UpdateManager.swift`: looks (hourly at most, when
@@ -49,6 +58,7 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - Read the result: `gh api repos/Seifonyx/Tandem/commits/<sha>/check-runs --jq '.check_runs[] | .name, .conclusion, .output.summary'`
 - Tests: `ci/tests/main.swift` (rules) and `ci/harness` (the real Stage code over stand-in apps, driven by touches).
   An app really running inside Tandem can only be tested on the phone.
+- Why an app ended on the phone: `pymobiledevice3 crash ls --mobdev2`, then the `LiveProcess-….ips` of that minute.
 
 ## The phone's log
 `Documents/Tandem/tandem.log`, over Wi-Fi (try again if the phone isn't found):

@@ -17,6 +17,8 @@ API_AVAILABLE(ios(16.0))
 - (BOOL)isPiPWithVC:(AppSceneViewController*)vc;
 - (BOOL)isPiPWithDecoratedVC:(UIViewController*)vc;
 - (void)stopPiP;
+/// With YES the app comes back on screen, as with the button in the small window.
+- (void)stopPiPAndRestore:(BOOL)restore NS_SWIFT_NAME(stopPiP(restore:));
 - (void)startPiPWithVC:(AppSceneViewController*)vc;
 
 @end

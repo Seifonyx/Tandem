@@ -31,11 +31,22 @@ import UIKit
 
     private struct App {
         let uuid: String
+        let bundle: String
         let name: String
         let info: LCAppInfo?
-        let controller: DecoratedAppSceneViewController
-        var view: UIView { controller.view }
+        /// Nil while the app is closed and only its card is left.
+        var controller: DecoratedAppSceneViewController?
+        var sleeper: StageSleeper?
+        var opened = Date()
+        /// Tandem opened it again by itself.
+        var isReopened = false
+        var view: UIView { controller?.view ?? sleeper! }
+        var isAsleep: Bool { controller == nil }
     }
+
+    /// Set by StageServices, or by the stand-ins of ci/harness.
+    var reopening: StageReopening?
+    var smallWindow: StageSmallWindow?
 
     private enum Phase {
         case resting, pulling, settling, switcher
@@ -64,6 +75,17 @@ import UIKit
     private let overlay = StageOverlay()
     private var laidOutSize = CGSize.zero
     private var soundCheck: DispatchWorkItem?
+    private let statusBar = StageStatusBar()
+    private var statusBarTimer: Timer?
+    private var loggedStatusBar = ""
+
+    private var opening: Set<String> = []
+    private var isAway = false
+    private var returned: Date?
+    /// Opened again at the start and not yet proven to stay open: not on screen again if Tandem ends before it is.
+    private var unproven: String?
+    /// Goes into the small window as soon as it fills the screen.
+    private var toFloat: String?
 
     private var host: UIView { MultitaskDockManager.shared.windowHostingView }
 
@@ -71,10 +93,17 @@ import UIKit
 
     @objc public func add(_ controller: DecoratedAppSceneViewController, name: String, uuid: String) {
         attachIfNeeded()
+        let info = AppInfoProvider.shared.findAppInfo(appName: name, dataUUID: uuid)
+        var app = App(uuid: uuid, bundle: controller.appSceneVC?.bundleId ?? "", name: info?.displayName() ?? name, info: info, controller: controller)
+        if opening.remove(uuid) != nil, let sleeper = apps[uuid]?.sleeper {
+            app.isReopened = true
+            apps[uuid] = app
+            wakeUp(app, from: sleeper)
+            return
+        }
         finishAnimations()
         if phase == .switcher { leaveSwitcher() }
-        let info = AppInfoProvider.shared.findAppInfo(appName: name, dataUUID: uuid)
-        let app = App(uuid: uuid, name: info?.displayName() ?? name, info: info, controller: controller)
+        apps[uuid]?.sleeper?.removeFromSuperview()
         apps[uuid] = app
         order.open(uuid)
         log("opened \(app.name), \(apps.count) open")
@@ -86,10 +115,15 @@ import UIKit
 
     /// Shows an app that is already open. False when it isn't open in this mode.
     func show(uuid: String) -> Bool {
-        guard let app = apps[uuid] else { return false }
+        // one that is asleep is opened like any other, and takes its card's place
+        guard let app = apps[uuid], let controller = app.controller else { return false }
         if let url = UserDefaults.standard.string(forKey: "launchAppUrlScheme") {
             UserDefaults.standard.removeObject(forKey: "launchAppUrlScheme")
-            app.controller.appSceneVC.openURLScheme(url)
+            controller.appSceneVC.openURLScheme(url)
+        }
+        if order.floating == uuid {
+            smallWindow?.stop(true)
+            return true
         }
         finishAnimations()
         if phase == .switcher { leaveSwitcher() }
@@ -107,11 +141,17 @@ import UIKit
             view.removeFromSuperview()
             return
         }
-        finishAnimations()
         let wasOnScreen = order.current == uuid
+        let end = howItEnded(app, onScreen: wasOnScreen)
+        if order.floating == uuid {
+            smallWindow?.stop(false)
+        } else if end == .asleep {
+            fallAsleep(app)
+            return
+        }
+        finishAnimations()
         apps[uuid] = nil
         order.close(uuid)
-        log("\(app.name) ended by itself, \(apps.count) open")
         if phase == .switcher {
             view.removeFromSuperview()
             removeCard(uuid)
@@ -148,6 +188,10 @@ import UIKit
 
     private func attachIfNeeded() {
         guard let window = host.window ?? MultitaskDockManager.shared.keyWindow, handle.superview == nil else { return }
+        if let root = window.rootViewController { statusBar.attach(to: root) }
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(left), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        center.addObserver(self, selector: #selector(cameBack), name: UIApplication.willEnterForegroundNotification, object: nil)
 
         backdrop.isHidden = true
         backdrop.frame = host.bounds
@@ -256,10 +300,21 @@ import UIKit
         backdrop.effect = nil
         overlay.close()
         labels.removeAll()
-        handle.isHidden = apps.isEmpty
+        handle.isHidden = order.reachable.isEmpty
         handle.rest()
         handle.superview?.bringSubviewToFront(handle)
+        save()
+        followStatusBar()
         logSound()
+        guard let current = order.current, let app = apps[current] else { return }
+        let floats = toFloat == current
+        toFloat = nil
+        if app.isAsleep {
+            reopen(app)
+        } else if floats, let controller = app.controller {
+            log("\(app.name) to the small window")
+            smallWindow?.start(controller)
+        }
     }
 
     // MARK: - Pulling the handle
@@ -423,12 +478,13 @@ import UIKit
     }
 
     private func enterSwitcher() {
-        guard !apps.isEmpty else { return }
+        guard !order.reachable.isEmpty else { return }
+        toFloat = nil
         host.window?.endEditing(true)
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         phase = .switcher
         pullTarget = nil
-        cardOrder = order.recents
+        cardOrder = order.reachable
         cards = StageCards(size: host.bounds.size, count: cardOrder.count)
         scroll = 0
 
@@ -437,6 +493,7 @@ import UIKit
         dim.isHidden = true
         overlay.open()
         handle.isHidden = true
+        statusBar.show(.lightContent, isHidden: false)
 
         labels.removeAll()
         // the first card goes on top, so it is lifted last
@@ -444,6 +501,9 @@ import UIKit
             guard let app = apps[uuid] else { continue }
             let label = StageCardLabel(name: app.name, icon: app.info?.iconIsDarkIcon(LCUtils.appGroupUserDefault.bool(forKey: "darkModeIcon")))
             label.alpha = 0
+            if smallWindow != nil, !app.isAsleep {
+                label.offerSmallWindow { [weak self] in self?.floatCard(uuid) }
+            }
             labels[uuid] = label
             overlay.addSubview(label)
             round(app.view)
@@ -554,8 +614,9 @@ import UIKit
             self.removeCard(app.uuid)
             self.apps[app.uuid] = nil
             self.log("\(app.name) closed, \(self.apps.count) open")
+            self.save()
             // its process ends a moment later, and appExited takes the view away
-            app.controller.closeWindow()
+            if let controller = app.controller { controller.closeWindow() } else { app.view.removeFromSuperview() }
         }
     }
 
@@ -604,7 +665,254 @@ import UIKit
         }
     }
 
+    // MARK: - Apps iOS closed
+
+    @objc private func left() {
+        isAway = true
+        save()
+        for uuid in order.recents { log("left with \(describe(.app(uuid)))\(apps[uuid]?.isAsleep == true ? ", asleep" : "")\(order.current == uuid ? ", on screen" : "")") }
+    }
+
+    @objc private func cameBack() {
+        isAway = false
+        returned = Date()
+        // iOS says which apps it closed in the first moment after this
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
+            guard let self, self.phase == .resting else { return }
+            if let current = self.order.current, let app = self.apps[current], app.isAsleep { self.reopen(app) }
+        }
+    }
+
+    private func howItEnded(_ app: App, onScreen: Bool) -> StageEnd {
+        let now = Date()
+        let seen = reopening?.lastSeen(app.uuid)
+        let whileAway = StageEnd.wasAway(isAway: self.isAway, returned: returned, lastAlive: seen?.alive, now: now)
+        let lasted = (seen.map { max($0.alive, app.opened) } ?? now).timeIntervalSince(app.opened)
+        let end = StageEnd.of(onScreen: onScreen, whileAway: whileAway, canReopen: reopening?.remembers(app.bundle) ?? false,
+                              reopenedFor: app.isReopened ? lasted : nil)
+        var parts = ["\(app.name) ended by itself", whileAway ? "while Tandem was away" : onScreen ? "on screen" : "behind another app"]
+        if let seen {
+            parts.append("last alive \(Self.clock.string(from: seen.alive))")
+            parts.append(seen.background.map { "told of the background \(Self.clock.string(from: $0))" } ?? "never told of the background")
+            parts.append("playing: \(seen.isPlaying)")
+            parts.append("files that may stay locked: \(seen.files)")
+        }
+        parts.append(end == .asleep ? "keeps its card" : "gone")
+        log(parts.joined(separator: ", "))
+        return end
+    }
+
+    /// The card takes the app's place, wherever that is at this moment, so nothing on screen jumps.
+    private func fallAsleep(_ app: App) {
+        let view = app.view
+        let sleeper = makeSleeper(uuid: app.uuid, name: app.name, info: app.info)
+        sleeper.bounds = view.bounds
+        sleeper.center = view.center
+        sleeper.layer.cornerCurve = view.layer.cornerCurve
+        sleeper.layer.cornerRadius = view.layer.cornerRadius
+        sleeper.alpha = view.alpha
+        sleeper.isHidden = view.isHidden
+        sleeper.transform = view.transform
+        if view.superview === host { host.insertSubview(sleeper, aboveSubview: view) } else { host.addSubview(sleeper) }
+        view.removeFromSuperview()
+        var app = app
+        app.controller = nil
+        app.sleeper = sleeper
+        apps[app.uuid] = app
+        labels[app.uuid]?.withdrawSmallWindow()
+        if phase == .resting { settle() }
+    }
+
+    private func makeSleeper(uuid: String, name: String, info: LCAppInfo?) -> StageSleeper {
+        let sleeper = StageSleeper(name: name, icon: info?.iconIsDarkIcon(LCUtils.appGroupUserDefault.bool(forKey: "darkModeIcon")))
+        sleeper.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        sleeper.onTap = { [weak self] in
+            guard let self, self.phase == .resting, self.order.current == uuid, let app = self.apps[uuid] else { return }
+            self.reopen(app)
+        }
+        return sleeper
+    }
+
+    private func reopen(_ app: App) {
+        guard !isAway, app.isAsleep, let reopening, !opening.contains(app.uuid) else { return }
+        guard reopening.remembers(app.bundle) else {
+            // removed from Tandem since
+            forget(app)
+            return
+        }
+        opening.insert(app.uuid)
+        app.sleeper?.isOpening = true
+        log("opening \(app.name) again")
+        Task { [weak self] in
+            // the old process still holds the app's data for a moment
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            var isOpen = await reopening.open(app.bundle, app.uuid)
+            if isOpen { try? await Task.sleep(nanoseconds: 10_000_000_000) }
+            guard let self, self.opening.contains(app.uuid) else { return }
+            // no view came of it
+            isOpen = self.apps[app.uuid]?.isAsleep == false
+            self.opening.remove(app.uuid)
+            self.apps[app.uuid]?.sleeper?.isOpening = false
+            if !isOpen { self.log("\(app.name) did not open again") }
+        }
+    }
+
+    /// The app is open again: it goes where its card is, under it, and the card fades once the app has drawn itself.
+    private func wakeUp(_ app: App, from sleeper: StageSleeper) {
+        let view = app.view
+        view.bounds = CGRect(origin: .zero, size: host.bounds.size)
+        view.center = CGPoint(x: host.bounds.midX, y: host.bounds.midY)
+        view.layer.cornerCurve = sleeper.layer.cornerCurve
+        view.layer.cornerRadius = sleeper.layer.cornerRadius
+        view.alpha = sleeper.alpha
+        view.isHidden = sleeper.isHidden
+        view.transform = sleeper.transform
+        if sleeper.superview === host { host.insertSubview(view, aboveSubview: sleeper) }
+        sleeper.removeFromSuperview()
+        sleeper.transform = .identity
+        sleeper.alpha = 1
+        sleeper.isHidden = false
+        sleeper.layer.cornerRadius = 0
+        sleeper.isUserInteractionEnabled = false
+        sleeper.isOpening = true
+        sleeper.frame = view.bounds
+        view.addSubview(sleeper)
+        UIView.animate(withDuration: 0.3, delay: 1.2, options: .allowUserInteraction) {
+            sleeper.alpha = 0
+        } completion: { _ in
+            sleeper.removeFromSuperview()
+        }
+        log("\(app.name) is open again, \(apps.count) open")
+        if phase == .resting { settle() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+            guard let self, self.unproven == app.uuid else { return }
+            self.unproven = nil
+            self.save()
+        }
+    }
+
+    private func forget(_ app: App) {
+        apps[app.uuid] = nil
+        order.close(app.uuid)
+        app.view.removeFromSuperview()
+        settle()
+    }
+
+    private static let openKey = "TDOpenApps", onScreenKey = "TDOnScreen"
+
+    private func save() {
+        let open: [[String: String]] = order.recents.compactMap { uuid in
+            guard let app = apps[uuid], reopening?.remembers(app.bundle) == true else { return nil }
+            return ["uuid": uuid, "bundle": app.bundle, "name": app.name]
+        }
+        let defaults = UserDefaults.standard
+        defaults.set(open, forKey: Self.openKey)
+        let onScreen = order.current.flatMap { uuid in open.contains { $0["uuid"] == uuid } && uuid != unproven ? uuid : nil }
+        defaults.set(onScreen, forKey: Self.onScreenKey)
+    }
+
+    /// The apps that were open when Tandem itself ended, as cards. The one that was on screen opens again, unless
+    /// something else has been opened first.
+    func restore() {
+        guard Self.isEnabled, let reopening, apps.isEmpty else { return }
+        let defaults = UserDefaults.standard
+        let onScreen = defaults.string(forKey: Self.onScreenKey)
+        let open = (defaults.array(forKey: Self.openKey) as? [[String: String]] ?? []).filter { reopening.remembers($0["bundle"] ?? "") }
+        guard !open.isEmpty else { return }
+        attachIfNeeded()
+        for entry in open {
+            guard let uuid = entry["uuid"], let bundle = entry["bundle"], let name = entry["name"], apps[uuid] == nil else { continue }
+            let info = AppInfoProvider.shared.findAppInfo(appName: name, dataUUID: uuid)
+            let sleeper = makeSleeper(uuid: uuid, name: name, info: info)
+            sleeper.frame = host.bounds
+            sleeper.isHidden = true
+            host.addSubview(sleeper)
+            apps[uuid] = App(uuid: uuid, bundle: bundle, name: name, info: info, sleeper: sleeper)
+            order.remember(uuid)
+        }
+        log("\(apps.count) from last time\(onScreen.flatMap { apps[$0] }.map { ", \($0.name) on screen" } ?? "")")
+        if let onScreen, apps[onScreen] != nil {
+            unproven = onScreen
+            order.open(onScreen)
+        }
+        settle()
+    }
+
+    // MARK: - The small window
+
+    private func floatCard(_ uuid: String) {
+        guard phase == .switcher, apps[uuid]?.isAsleep == false else { return }
+        toFloat = uuid
+        // one at a time
+        if order.floating != nil { smallWindow?.stop(false) }
+        leaveSwitcher(to: .app(uuid))
+    }
+
+    /// The app's picture is in the small window now, so what is behind it shows.
+    @objc public func floatStarted(_ controller: DecoratedAppSceneViewController) {
+        guard let app = apps.values.first(where: { $0.controller === controller }) else { return }
+        finishAnimations()
+        if phase == .switcher { leaveSwitcher() }
+        order.float(app.uuid)
+        log("\(app.name) in the small window, on screen: \(describe(order.place))")
+        settle()
+    }
+
+    /// Restored: the app fills the screen again. Closed: it stays open behind the others.
+    @objc(floatEnded:restore:) public func floatEnded(_ controller: DecoratedAppSceneViewController, restore: Bool) {
+        guard let app = apps.values.first(where: { $0.controller === controller }), order.floating == app.uuid else { return }
+        log("\(app.name) out of the small window, \(restore ? "back on screen" : "closed")")
+        guard restore else {
+            order.land()
+            if phase == .resting { settle() }
+            return
+        }
+        finishAnimations()
+        if phase == .switcher { leaveSwitcher() }
+        order.open(app.uuid)
+        appear(app)
+    }
+
+    // MARK: - The status bar
+
+    /// Looks a few times a second what the app on screen asks for: cheap, and it needs nothing from the app.
+    private func followStatusBar() {
+        statusBarTimer?.invalidate()
+        statusBarTimer = nil
+        guard let current = order.current, apps[current] != nil else {
+            statusBar.release()
+            return
+        }
+        let look = { @MainActor [weak self] in
+            guard let self, self.phase != .switcher, let current = self.order.current, let app = self.apps[current] else { return }
+            guard let scene = app.controller?.appSceneVC else {
+                self.statusBar.show(.lightContent, isHidden: false)
+                return
+            }
+            let style = scene.appStatusBarStyle, isHidden = scene.appStatusBarHidden
+            self.statusBar.show(style == 1 ? .lightContent : style == 3 ? .darkContent : .default, isHidden: isHidden)
+            let line = "status bar: \(app.name) asks for \(style)\(isHidden ? ", hidden" : "")"
+            if line != self.loggedStatusBar {
+                self.loggedStatusBar = line
+                self.log(line)
+            }
+        }
+        look()
+        let timer = Timer(timeInterval: 0.25, repeats: true) { _ in MainActor.assumeIsolated { look() } }
+        timer.tolerance = 0.05
+        RunLoop.main.add(timer, forMode: .common)
+        statusBarTimer = timer
+    }
+
     // MARK: - Log
+
+    private static let clock: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "HH:mm:ss"
+        return formatter
+    }()
+
 
     private func describe(_ place: StagePlace) -> String {
         switch place {
@@ -628,6 +936,21 @@ import UIKit
         soundCheck = check
         DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: check)
     }
+}
+
+/// Opening an app again after iOS closed it. Apps are known by their bundle's folder and their container.
+@available(iOS 16.0, *)
+@MainActor struct StageReopening {
+    var remembers: @MainActor (_ bundle: String) -> Bool
+    var open: @MainActor (_ bundle: String, _ uuid: String) async -> Bool
+    var lastSeen: @MainActor (_ uuid: String) -> StageLastSeen?
+}
+
+/// Picture in picture. `stop` with true brings the app back on screen.
+@available(iOS 16.0, *)
+@MainActor struct StageSmallWindow {
+    var start: @MainActor (DecoratedAppSceneViewController) -> Void
+    var stop: @MainActor (_ restore: Bool) -> Void
 }
 
 // MARK: - The handle
@@ -756,9 +1079,37 @@ private final class StageOverlay: UIView {
 
 @available(iOS 16.0, *)
 private final class StageCardLabel: UIView {
+    private var button: UIButton?
+
+    /// Only the button takes touches: the rest is for swiping the cards.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let button, button.frame.insetBy(dx: -8, dy: -8).contains(point), alpha > 0.5 else { return nil }
+        return button
+    }
+
+    func offerSmallWindow(_ action: @escaping () -> Void) {
+        let button = UIButton(type: .system, primaryAction: UIAction { _ in action() })
+        button.setImage(UIImage(systemName: "pip.enter", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)), for: .normal)
+        button.tintColor = .white
+        button.accessibilityLabel = "td.stage.smallWindow".loc
+        button.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(button)
+        NSLayoutConstraint.activate([
+            button.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -2),
+            button.centerYAnchor.constraint(equalTo: centerYAnchor),
+            button.widthAnchor.constraint(equalToConstant: 40),
+            button.heightAnchor.constraint(equalToConstant: 32),
+        ])
+        self.button = button
+    }
+
+    func withdrawSmallWindow() {
+        button?.removeFromSuperview()
+        button = nil
+    }
+
     init(name: String, icon: UIImage?) {
         super.init(frame: .zero)
-        isUserInteractionEnabled = false
         let image = UIImageView(image: icon)
         image.contentMode = .scaleAspectFill
         image.clipsToBounds = true
@@ -777,7 +1128,7 @@ private final class StageCardLabel: UIView {
             image.widthAnchor.constraint(equalToConstant: 26),
             image.heightAnchor.constraint(equalToConstant: 26),
             stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -6),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -46),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
     }

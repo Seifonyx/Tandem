@@ -19,6 +19,11 @@ struct StageOrder {
     private(set) var recents: [String] = []
     /// The app on screen, nil on Tandem's own screen.
     private(set) var current: String?
+    /// The app in the small window: still open, but nowhere to go to.
+    private(set) var floating: String?
+
+    /// The apps a pull or the switcher can lead to.
+    var reachable: [String] { recents.filter { $0 != floating } }
 
     var place: StagePlace {
         current.map { .app($0) } ?? .home
@@ -28,15 +33,35 @@ struct StageOrder {
     /// home, the app used last. Nil when nothing is open.
     var pullTarget: StagePlace? {
         guard let current else {
-            return recents.first.map { .app($0) }
+            return reachable.first.map { .app($0) }
         }
-        return recents.first { $0 != current }.map { .app($0) } ?? .home
+        return reachable.first { $0 != current }.map { .app($0) } ?? .home
     }
 
     mutating func open(_ id: String) {
         recents.removeAll { $0 == id }
         recents.insert(id, at: 0)
         current = id
+        if floating == id { floating = nil }
+    }
+
+    /// An app from last time, behind the ones already open.
+    mutating func remember(_ id: String) {
+        if !recents.contains(id) { recents.append(id) }
+    }
+
+    /// The app on screen goes into the small window, and the one used before it shows.
+    mutating func float(_ id: String) {
+        guard recents.contains(id) else { return }
+        floating = id
+        guard current == id else { return }
+        current = nil
+        if let next = reachable.first { open(next) }
+    }
+
+    /// The small window was closed: the app stays open behind the others.
+    mutating func land() {
+        floating = nil
     }
 
     mutating func goHome() {
@@ -54,6 +79,43 @@ struct StageOrder {
     mutating func close(_ id: String) {
         recents.removeAll { $0 == id }
         if current == id { current = nil }
+        if floating == id { floating = nil }
+    }
+}
+
+/// How an app was doing when it was last heard of.
+struct StageLastSeen {
+    var alive: Date
+    /// When it was last told that Tandem left the screen.
+    var background: Date?
+    var isPlaying = false
+    /// How many of its files iOS lets it keep locked while it is paused.
+    var files = 0
+}
+
+/// What happens to an app's place after its process ended without being closed here.
+enum StageEnd: Equatable {
+    /// It goes, as if it had been closed.
+    case gone
+    /// It keeps its card, and opens again when it is next on screen.
+    case asleep
+
+    /// - whileAway: Tandem wasn't on screen when it ended.
+    /// - reopenedFor: how long it lasted, when Tandem had opened it again by itself.
+    static func of(onScreen: Bool, whileAway: Bool, canReopen: Bool, reopenedFor: TimeInterval?) -> StageEnd {
+        guard canReopen else { return .gone }
+        // opening it once more would only end the same way
+        if let reopenedFor, reopenedFor < 10 { return .gone }
+        // in use it quit or crashed, and the person saw it; behind another app or while away iOS took it
+        return onScreen && !whileAway ? .gone : .asleep
+    }
+
+    /// Whether it ended while Tandem wasn't on screen. Tandem only hears of it on its return, or a moment later.
+    static func wasAway(isAway: Bool, returned: Date?, lastAlive: Date?, now: Date) -> Bool {
+        if isAway { return true }
+        guard let returned else { return false }
+        if now.timeIntervalSince(returned) < 3 { return true }
+        return lastAlive.map { $0 < returned } ?? false
     }
 }
 
