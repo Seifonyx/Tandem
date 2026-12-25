@@ -126,7 +126,9 @@ static void readSong(void) {
         return;
     }
     NSNumber *rate = number(info[@"MPNowPlayingInfoPropertyPlaybackRate"]);
-    NSMutableDictionary *song = [@{ @"title": title, @"isPlaying": @(rate ? rate.doubleValue > 0 : [[center valueForKey:@"playbackState"] integerValue] == 1) } mutableCopy];
+    // a comparison alone would be written as 1 or 0, which isn't true or false in the file
+    BOOL isPlaying = rate ? rate.doubleValue > 0 : [[center valueForKey:@"playbackState"] integerValue] == 1;
+    NSMutableDictionary *song = [@{ @"title": title, @"isPlaying": isPlaying ? @YES : @NO } mutableCopy];
     song[@"artist"] = text(info[@"artist"]);
     song[@"album"] = text(info[@"albumTitle"]);
     song[@"duration"] = number(info[@"playbackDuration"]);

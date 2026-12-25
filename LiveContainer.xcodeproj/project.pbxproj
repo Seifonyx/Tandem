@@ -211,6 +211,8 @@
 				BackgroundTasks.m,
 				DocumentPicker.m,
 				Notification.m,
+				TDWidgetFeed.m,
+				TDWidgetStart.m,
 				TweakLoader.m,
 				"UIKit+GuestHooks.m",
 			);

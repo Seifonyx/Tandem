@@ -204,7 +204,10 @@ struct WidgetBackdrop: View {
     var cover: UIImage?
     var piece: UIImage?
 
-    var body: some View {
+    /// A picture that is cut off still takes the taps of what lies around it.
+    var body: some View { backdrop.allowsHitTesting(false) }
+
+    @ViewBuilder private var backdrop: some View {
         if face.picture == .piece, let piece {
             Color.black.overlay { Image(uiImage: piece).resizable().scaledToFill() }.clipped()
         } else {
