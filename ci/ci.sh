@@ -57,6 +57,8 @@ for f in files:
 step "iPhone build"
 t0=$(date +%s)
 PB=/usr/libexec/PlistBuddy
+# what is published is built from nothing: the keeper's folder can hold leftovers of another branch
+[ "$MODE" = yes ] || rm -rf build/device
 limit 1800 xcodebuild archive -project LiveContainer.xcodeproj -scheme LiveContainer -configuration Release -sdk iphoneos -arch arm64 \
     -archivePath build/Tandem.xcarchive -derivedDataPath build/device > "$RES/device-build.txt" 2>&1 < /dev/null
 APP=build/Tandem.xcarchive/Products/Applications/LiveContainer.app

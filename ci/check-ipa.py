@@ -63,6 +63,8 @@ with tempfile.TemporaryDirectory() as tmp:
     json.dump({"entitlements": sorted(entitlements), "privacy": privacy},
               open(os.path.join(os.path.dirname(os.path.abspath(ipa)), "permissions.json"), "w"), indent=2)
 
+print("biggest: " + ", ".join("%s %d KB" % (i.filename.split(".app/", 1)[-1], i.compress_size // 1024)
+                              for i in sorted(zipfile.ZipFile(ipa).infolist(), key=lambda i: -i.compress_size)[:14]))
 print("ipa checks: %d of %d right -- %s" % (checks - len(wrong), checks, "FAIL" if wrong else "PASS"))
 for w in wrong:
     print("  wrong:", w)
