@@ -34,6 +34,14 @@ final class UpdateManager: ObservableObject {
 
     private init() {
         UserDefaults.standard.register(defaults: [Self.automaticKey: true])
+        // an open app is never updated, so its turn comes when it is closed
+        NotificationCenter.default.addObserver(forName: Notification.Name("TDAppEnded"), object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                // its process still holds its files for a moment
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                await self?.installAutomatic()
+            }
+        }
     }
 
     // MARK: looking
@@ -55,6 +63,23 @@ final class UpdateManager: ObservableObject {
         await installAutomatic()
     }
 
+    /// After a link was added.
+    func checkNow() async {
+        await check()
+        await installAutomatic()
+    }
+
+    static func releases(of project: String) async throws -> [GitHubReleases.Release] {
+        guard let url = GitHubReleases.list(project) else { throw "td.links.notALink".loc }
+        var request = URLRequest(url: url, timeoutInterval: 20)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        if status == 404 { throw "td.links.noProject".loc }
+        guard status == 200, let releases = GitHubReleases.read(data) else { throw "GitHub: HTTP \(status)" }
+        return releases
+    }
+
     func check() async {
         guard !isChecking, DataManager.shared.model.multiLCStatus != 2 else { return }
         isChecking = true
@@ -64,8 +89,16 @@ final class UpdateManager: ObservableObject {
             own = UpdateRules.own(version, in: entries)
             if let own { log("Tandem \(own.version) is out, this is \(version)") }
         }
-        let urls = (UserDefaults.standard.array(forKey: "LCAltStoreSourceURLs") as? [String] ?? []).compactMap { URL(string: $0) }
-        guard !urls.isEmpty else {
+        let model = DataManager.shared.model
+        UpdateLinks.addKnown(to: model.apps + model.hiddenApps)
+        let apps = model.apps + (model.isHiddenAppUnlocked ? model.hiddenApps : [])
+        let origins = apps.filter { !$0.appInfo.ignoresUpdates }.compactMap { app in UpdateOrigin(app.appInfo.updateOrigin).map { (app: app, origin: $0) } }
+        var addresses = UserDefaults.standard.array(forKey: "LCAltStoreSourceURLs") as? [String] ?? []
+        // a link that was added for one app only
+        for item in origins where item.origin.project == nil && !addresses.contains(item.origin.source) { addresses.append(item.origin.source) }
+        let urls = addresses.compactMap { URL(string: $0) }
+        let projects = Set(origins.compactMap(\.origin.project))
+        guard !urls.isEmpty || !projects.isEmpty else {
             updates = []
             lastCheck = Date()
             return
@@ -77,14 +110,44 @@ final class UpdateManager: ObservableObject {
                 lastCheck = Date()
             }
         }
-        let model = DataManager.shared.model
-        let apps = model.apps + (model.isHiddenAppUnlocked ? model.hiddenApps : [])
+        for project in projects {
+            do {
+                let releases = try await Self.releases(of: project)
+                lastCheck = Date()
+                for item in origins where item.origin.project == project {
+                    let names = Set(UpdateLinks.libraries(of: item.app).map(\.lastPathComponent))
+                    guard let any = GitHubReleases.newest(releases, testBuilds: true, app: item.app.displayName, libraries: names) else { continue }
+                    var origin = item.origin
+                    var isFiles = false
+                    if case .files = any.content { isFiles = true }
+                    if isFiles || origin.version == UpdateOrigin.unknown,
+                       let now = await UpdateLinks.installed(item.app, in: releases, content: any.content), now.version != origin.version {
+                        // someone who has a test version goes on getting them; nobody else does
+                        if origin.version == UpdateOrigin.unknown, now.isTest { origin.testBuilds = true }
+                        origin.version = now.version
+                        item.app.appInfo.updateOrigin = origin.stored
+                        log("\(item.app.displayName) is \(now.version)\(origin.testBuilds ? ", with test versions" : "")")
+                    }
+                    guard let newest = GitHubReleases.newest(releases, testBuilds: origin.testBuilds, app: item.app.displayName, libraries: names),
+                          let page = URL(string: "https://github.com/\(project)/releases") else { continue }
+                    var entry = UpdateEntry(source: item.origin.source, sourceName: "GitHub", name: item.origin.name,
+                                            bundleID: item.app.bundleIdentifier, version: newest.version, url: page)
+                    switch newest.content {
+                    case .app(let url): entry.url = url
+                    case .files(let files): entry.files = files
+                    }
+                    if !found.contains(entry) { found.append(entry) }
+                }
+            } catch {
+                log("\(project) could not be read: \(error.localizedDescription)")
+            }
+        }
         updates = apps.compactMap { app in
             guard !app.appInfo.ignoresUpdates else { return nil }
             return UpdateRules.find(bundleID: app.bundleIdentifier, version: app.version,
                                     origin: UpdateOrigin(app.appInfo.updateOrigin), in: found).map { Update(app: app, found: $0) }
         }
-        log("looked in \(urls.count) sources, \(updates.count) updates" + updates.map { ", \($0.app.displayName) \($0.found.entry.version)" }.joined())
+        log("looked in \(urls.count) sources and \(projects.count) GitHub projects, \(updates.count) updates" + updates.map { ", \($0.app.displayName) \($0.found.entry.version)" }.joined())
     }
 
     private func entries(in url: URL) async -> [UpdateEntry]? {
@@ -208,9 +271,12 @@ struct UpdatesSection: View {
     @ObservedObject private var manager = UpdateManager.shared
     @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) private var darkModeIcon = false
     let onProblem: (String) -> Void
+    @ObservedObject private var model = DataManager.shared.model
+    @State private var linking: LCAppModel?
+    private var unlinked: [LCAppModel] { model.apps.filter(UpdateLinks.needsLink) }
 
     var body: some View {
-        if !manager.updates.isEmpty || manager.own != nil {
+        if !manager.updates.isEmpty || manager.own != nil || !unlinked.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text("td.updates.title".loc).font(.title3.bold())
@@ -229,7 +295,11 @@ struct UpdatesSection: View {
                 ForEach(manager.updates) { update in
                     row(update)
                 }
+                ForEach(unlinked, id: \.self) { app in
+                    unlinkedRow(app)
+                }
             }
+            .sheet(item: $linking) { UpdateLinkView(app: $0) }
             .padding(.horizontal)
             .padding(.top)
         }
@@ -257,6 +327,31 @@ struct UpdatesSection: View {
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .disabled(manager.installing != nil)
+        }
+    }
+
+    private func unlinkedRow(_ app: LCAppModel) -> some View {
+        HStack(spacing: 12) {
+            IconImageView(icon: app.appInfo.iconIsDarkIcon(darkModeIcon))
+                .frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(app.displayName).lineLimit(1)
+                Text("td.links.needed".loc)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Button("td.links.add".loc) { linking = app }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+        }
+        .contentShape(Rectangle())
+        .contextMenu {
+            Button("td.updates.ignore".loc, systemImage: "bell.slash") {
+                app.appInfo.ignoresUpdates = true
+                model.objectWillChange.send()
+            }
         }
     }
 

@@ -164,6 +164,48 @@ check("closed in the middle: the next start puts it back", UpdateFiles.recover(i
 check("and only once", UpdateFiles.recover(in: folder).isEmpty && read() == "old")
 try? FileManager.default.removeItem(at: folder)
 
+// updates from GitHub
+check("any link into a project", ["https://github.com/Seifonyx/TagLens", "github.com/Seifonyx/TagLens/releases/tag/build-16", "https://github.com/Seifonyx/TagLens.git"]
+    .allSatisfy { GitHubReleases.project($0) == "Seifonyx/TagLens" })
+check("not a project", GitHubReleases.project("https://github.com/Seifonyx") == nil && GitHubReleases.project("https://github.com.evil.com/a/b") == nil)
+check("the version in a release's name", GitHubReleases.version(of: "native-ios-v0.12.1") == "0.12.1" && GitHubReleases.version(of: "build-16") == "16"
+    && GitHubReleases.version(of: "ios-latest") == nil)
+let download = UpdateOrigin(download: web("https://github.com/a/b/releases/download/v1.2/App.ipa"))
+check("downloaded from GitHub, it updates from there", download?.project == "a/b" && download?.version == "1.2")
+check("downloaded from elsewhere it doesn't", UpdateOrigin(download: web("https://example.com/a/b/releases/download/v1.2/App.ipa")) == nil)
+let gitHub = GitHubReleases.read(Data(#"""
+[{"tag_name":"v0.9","assets":[{"name":"p.dylib","browser_download_url":"https://g/9"}]},
+ {"tag_name":"v0.10.1","prerelease":true,"assets":[{"name":"p.dylib","browser_download_url":"https://g/101"},{"name":"x.dylib","browser_download_url":"https://g/x"}]},
+ {"tag_name":"v0.10","assets":[{"name":"p.dylib","browser_download_url":"https://g/10"}]},
+ {"tag_name":"v3","draft":true,"assets":[{"name":"p.dylib","browser_download_url":"https://g/3"}]},
+ {"tag_name":"v2","assets":[{"name":"notes.txt","browser_download_url":"https://g/2"}]}]
+"""#.utf8)) ?? []
+func newest(_ test: Bool, _ libraries: Set<String>) -> GitHubReleases.Content? {
+    GitHubReleases.newest(gitHub, testBuilds: test, app: "Player", libraries: libraries)?.content
+}
+check("the newest that has the app's files, no drafts", newest(false, ["p.dylib"]) == .files(["p.dylib": web("https://g/10")]))
+check("test versions only when asked for, and only its own files", newest(true, ["p.dylib", "other.dylib"]) == .files(["p.dylib": web("https://g/101")]))
+check("nothing for an app without such files", newest(true, []) == nil)
+func whole(_ names: String...) -> GitHubReleases.Content? {
+    GitHubReleases.content(of: .init(version: "1", isTest: false, files: names.map { .init(name: $0, url: web("https://g/\($0)")) }), app: "Player", libraries: ["p.dylib"])
+}
+check("a whole app goes before files", whole("p.dylib", "Any.ipa") == .app(web("https://g/Any.ipa")))
+check("of several apps only the one with its name", whole("Player.ipa", "Player-lite.ipa") == .app(web("https://g/Player.ipa")) && whole("A.ipa", "B.ipa") == nil)
+let linked = UpdateOrigin(project: "a/b", testBuilds: true)
+check("a link is stored whole", UpdateOrigin(linked.stored) == linked)
+let fresh = UpdateEntry(source: linked.source, sourceName: "GitHub", name: linked.name, bundleID: "x.y", version: "16", url: web("https://g/1"))
+check("an unknown version: the newest is offered, never put in unasked", UpdateRules.find(bundleID: "x.y", version: "1.1.16", origin: linked, in: [fresh])?.isAutomatic == false)
+let known = UpdateOrigin(project: "a/b", version: "15")
+check("a known one updates by itself", UpdateRules.find(bundleID: "x.y", version: "1.1.15", origin: known, in: [fresh])?.isAutomatic == true)
+func library(_ version: String) -> [Data] { [Data("code\0\(version)\0more".utf8)] }
+check("a file tells its version, as a whole word", GitHubReleases.installed(gitHub, versions: [], libraries: library("0.10.1"))?.isTest == true
+    && GitHubReleases.installed(gitHub, versions: [], libraries: library("0.10"))?.version == "0.10"
+    && GitHubReleases.installed(gitHub, versions: [], libraries: library("0.10.2")) == nil)
+check("an app tells it by its build number", GitHubReleases.installed([.init(version: "16", isTest: false, files: [])], versions: ["1.1.16", "16"], libraries: [])?.version == "16")
+let after = UpdateOrigin(fresh, after: linked)
+check("and then it is up to date, with the same choice", UpdateRules.find(bundleID: "x.y", version: "1.1.16", origin: after, in: [fresh]) == nil && after.testBuilds)
+check("an error page is no library", !GitHubReleases.isLibrary(Data(repeating: 60, count: 40_000)) && GitHubReleases.isLibrary(Data([0xcf, 0xfa, 0xed, 0xfe]) + Data(count: 40_000)))
+
 // websites: the address
 check("an address without https", SiteRules.address(" miruro.tv ")?.absoluteString == "https://miruro.tv")
 check("a pasted address stays as it is", SiteRules.address("http://example.com/a?b=c")?.absoluteString == "http://example.com/a?b=c")

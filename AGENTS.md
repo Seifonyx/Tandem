@@ -41,6 +41,13 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - Tandem can't replace itself: its own source is read too, and the button opens `altstore://install?url=`.
 - Each app installed from a source remembers it (`TDUpdateOrigin` in its LCAppInfo.plist). Only that source's entry of
   the same name updates it unasked. Every other match is offered: a source can carry a different build under the same ID.
+- `GitHubReleases.swift`: updates from a GitHub project (`TDUpdateOrigin.source` is `github:owner/name`): the release's .ipa, or
+  only the .dylib files the app has by the same names (Vesper), swapped one by one and signed. Such an app may also update itself, so its version is read
+  from its files at every look.
+- `UpdateLinks.swift`: links for apps that came as a file. TagLens and Vesper are known; for others the person adds one.
+  Which release is installed is read from the app; when that can't be told (version 0) the newest is only offered. Test
+  versions are a choice per app, on from the start only for someone who already has one.
+- An open app waits: `TDAppEnded` (StageManager) starts the waiting updates when an app is closed.
 - The installed copy is set aside as `<name>.app.tandem-old` until the update is signed, and put back if it fails or
   Tandem is closed in the middle (`UpdateFiles.recover` at the start). An open app is never updated.
 - `localizeWithFormat` passes several values as one: use `String(format:)` for texts with more than one.

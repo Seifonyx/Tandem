@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "td.updates.badFile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The download isn’t what it should be. Nothing was changed."
+          }
+        }
+      }
+    },
     "td.updates.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -184,6 +195,193 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Each app fills the screen and the others stay open behind it. Pull the handle on the edge of the screen to go to the app you used before. Tap it, or pull and hold, to see every open app. Hold it to move it. An app that iOS closed opens again when you go back to it. The button above an app’s card shows it in a small window."
+          }
+        }
+      }
+    },
+    "td.links.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tandem looks when you open it, and updates an app while it is closed. Apps you install from a source or from GitHub get their link by themselves."
+          }
+        }
+      }
+    },
+    "td.links.add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add link"
+          }
+        }
+      }
+    },
+    "td.links.link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link to its GitHub page or source"
+          }
+        }
+      }
+    },
+    "td.links.link.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where new versions of this app are published. Tandem checks the link before it keeps it."
+          }
+        }
+      }
+    },
+    "td.links.needed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs a link to update by itself"
+          }
+        }
+      }
+    },
+    "td.links.noProject" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is no such project on GitHub."
+          }
+        }
+      }
+    },
+    "td.links.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No link yet"
+          }
+        }
+      }
+    },
+    "td.links.notALink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That isn’t a link."
+          }
+        }
+      }
+    },
+    "td.links.notASource" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tandem can’t read app versions there. Use the app’s GitHub page or a source."
+          }
+        }
+      }
+    },
+    "td.links.nothing %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing there fits %@."
+          }
+        }
+      }
+    },
+    "td.links.nothingFinished %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing finished there fits %@. There may be test versions."
+          }
+        }
+      }
+    },
+    "td.links.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not updated"
+          }
+        }
+      }
+    },
+    "td.links.remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop updating this app"
+          }
+        }
+      }
+    },
+    "td.links.save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        }
+      }
+    },
+    "td.links.testBuilds" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test versions too"
+          }
+        }
+      }
+    },
+    "td.links.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where apps update from"
+          }
+        }
+      }
+    },
+    "td.links.website" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A website, always up to date"
           }
         }
       }

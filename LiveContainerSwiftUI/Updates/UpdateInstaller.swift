@@ -38,6 +38,10 @@ enum UpdateInstaller {
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: work) }
 
+        if !update.found.entry.files.isEmpty {
+            try await replaceFiles(update, onlyWiFi: onlyWiFi, in: work, isRunning: isRunning)
+            return
+        }
         let new = try await download(update.found.entry.url, onlyWiFi: onlyWiFi, to: work)
         guard let info = LCAppInfo(bundlePath: new.path) else { throw "lc.appList.infoPlistCannotReadError".loc }
         guard info.bundleIdentifier() == app.appInfo.bundleIdentifier() else { throw "td.updates.differentApp".loc }
@@ -58,11 +62,56 @@ enum UpdateInstaller {
             try await sign(installed, like: app)
             LCAppModel.copy(fromApp: app, toAppInfo: installed)
             installed.installationDate = Date.now
-            installed.updateOrigin = UpdateOrigin(update.found.entry).stored
+            installed.updateOrigin = UpdateOrigin(update.found.entry, after: UpdateOrigin(app.appInfo.updateOrigin)).stored
             try? fm.removeItem(at: old)
             show(installed, insteadOf: app)
         } catch {
             try? UpdateFiles.putBack(old)
+            throw error
+        }
+    }
+
+    /// Only some of the app's files are new. They are downloaded and looked at first, then all swapped, then signed; if
+    /// anything fails the old ones are back.
+    private static func replaceFiles(_ update: UpdateManager.Update, onlyWiFi: Bool, in work: URL,
+                                     isRunning: @MainActor (LCAppModel) -> Bool) async throws {
+        let app = update.app, fm = FileManager.default
+        var new: [String: URL] = [:]
+        for (name, url) in update.found.entry.files {
+            var request = URLRequest(url: url)
+            request.allowsExpensiveNetworkAccess = !onlyWiFi
+            request.allowsConstrainedNetworkAccess = !onlyWiFi
+            let (data, response) = try await URLSession.shared.data(for: request)
+            if let status = (response as? HTTPURLResponse)?.statusCode, !(200...299).contains(status) { throw "HTTP \(status)" }
+            guard GitHubReleases.isLibrary(data) else { throw "td.updates.badFile".loc }
+            let file = work.appendingPathComponent(name)
+            try data.write(to: file)
+            new[name] = file
+        }
+        try Task.checkCancellation()
+        guard !isRunning(app) else { throw UpdateProblem.running(app.displayName) }
+        app.isAppRunning = true
+        defer { app.isAppRunning = false }
+
+        var old: [URL] = [], places: [URL] = []
+        do {
+            for place in UpdateLinks.libraries(of: app) {
+                guard let file = new[place.lastPathComponent] else { continue }
+                old.append(try UpdateFiles.setAside(place))
+                try fm.copyItem(at: file, to: place)
+                places.append(place)
+            }
+            guard !old.isEmpty else { throw "td.updates.badFile".loc }
+            // only what isn't signed yet
+            for folder in Set(places.map { $0.deletingLastPathComponent() }) { try await LCUtils.signTweaks(tweakFolderUrl: folder) }
+            let isSigned = places.allSatisfy { checkCodeSignature(($0.path as NSString).utf8String) }
+            // without a certificate there is nothing to sign with, for the whole app too
+            guard isSigned || LCSharedUtils.certificatePassword() == nil else { throw "lc.common.error".loc }
+            app.appInfo.updateOrigin = UpdateOrigin(update.found.entry, after: UpdateOrigin(app.appInfo.updateOrigin)).stored
+            app.appInfo.installationDate = Date.now
+            old.forEach { try? fm.removeItem(at: $0) }
+        } catch {
+            old.forEach { try? UpdateFiles.putBack($0) }
             throw error
         }
     }

@@ -36,6 +36,8 @@ enum SiteRules {
     }
 
     /// The same website always gets the same ID, so adding it again replaces it and keeps what it had saved.
+    static let bundlePrefix = "io.github.seifonyx.tandem.site."
+
     static func bundleID(for url: URL) -> String {
         var host = (url.host ?? "site").lowercased()
         if host.hasPrefix("www.") { host.removeFirst(4) }
@@ -43,7 +45,7 @@ enum SiteRules {
             let isPlain = scalar.isASCII && (CharacterSet.alphanumerics.contains(scalar) || scalar == "." || scalar == "-")
             return isPlain ? Character(scalar) : "-"
         }
-        return "io.github.seifonyx.tandem.site." + String(allowed)
+        return bundlePrefix + String(allowed)
     }
 
     // MARK: links

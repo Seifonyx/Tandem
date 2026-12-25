@@ -31,7 +31,7 @@ finish() {
 
 # 1. The rules: seconds, so a broken rule shows first.
 step "rules"
-if limit 120 swiftc -o "$RES/rules-check" LiveContainerSwiftUI/MultitaskSupport/Stage/StageLogic.swift LiveContainerSwiftUI/Updates/UpdateRules.swift LiveContainerSwiftUI/Websites/SiteRules.swift ci/tests/main.swift > "$RES/logic-build.txt" 2>&1; then
+if limit 120 swiftc -o "$RES/rules-check" LiveContainerSwiftUI/MultitaskSupport/Stage/StageLogic.swift LiveContainerSwiftUI/Updates/UpdateRules.swift LiveContainerSwiftUI/Updates/GitHubReleases.swift LiveContainerSwiftUI/Websites/SiteRules.swift ci/tests/main.swift > "$RES/logic-build.txt" 2>&1; then
     limit 30 "$RES/rules-check" | tee "$RES/logic.txt"
     grep "checks: " "$RES/logic.txt" >> "$RES/summary.txt" || say "rules checks: no result -- FAIL"
     grep "^  wrong" "$RES/logic.txt" >> "$RES/summary.txt"

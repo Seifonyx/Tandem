@@ -15,6 +15,8 @@ struct UpdateEntry: Equatable {
     var bundleID: String
     var version: String
     var url: URL
+    /// Not a whole app, only these of its files.
+    var files: [String: URL] = [:]
 }
 
 /// Where an installed app came from. The version is the source's own: the one inside the app can differ from it.
@@ -22,29 +24,55 @@ struct UpdateOrigin: Equatable {
     var source: String
     var name: String
     var version: String
+    /// Also versions that aren't meant for everyone yet.
+    var testBuilds = false
 
-    init(source: String, name: String, version: String) {
+    private static let gitHub = "github:"
+    /// The project on GitHub, when it comes from one.
+    var project: String? { source.hasPrefix(Self.gitHub) ? String(source.dropFirst(Self.gitHub.count)) : nil }
+
+    init(source: String, name: String, version: String, testBuilds: Bool = false) {
         self.source = source
         self.name = name
         self.version = version
+        self.testBuilds = testBuilds
     }
 
-    init(_ entry: UpdateEntry) {
-        self.init(source: entry.source, name: entry.name, version: entry.version)
+    static let unknown = "0"
+
+    /// Unknown when it can't be told which version is installed: then the newest is offered, and from there on it is known.
+    init(project: String, version: String = UpdateOrigin.unknown, testBuilds: Bool = false) {
+        self.init(source: Self.gitHub + project, name: project, version: version, testBuilds: testBuilds)
+    }
+
+    /// An app downloaded from a release on GitHub.
+    init?(download url: URL) {
+        guard let project = GitHubReleases.project(url.absoluteString), let version = GitHubReleases.version(ofDownload: url) else { return nil }
+        self.init(project: project, version: version)
+    }
+
+    /// - after: what the app came from until now.
+    init(_ entry: UpdateEntry, after old: UpdateOrigin? = nil) {
+        self.init(source: entry.source, name: entry.name, version: entry.version, testBuilds: old?.testBuilds ?? false)
     }
 
     init?(_ stored: [String: String]?) {
         guard let source = stored?["source"], let name = stored?["name"], let version = stored?["version"] else { return nil }
-        self.init(source: source, name: name, version: version)
+        self.init(source: source, name: name, version: version, testBuilds: stored?["testBuilds"] == "yes")
     }
 
-    var stored: [String: String] { ["source": source, "name": name, "version": version] }
+    var stored: [String: String] {
+        var stored = ["source": source, "name": name, "version": version]
+        if testBuilds { stored["testBuilds"] = "yes" }
+        return stored
+    }
 }
 
 struct FoundUpdate: Equatable {
     var entry: UpdateEntry
     /// Only an app that came from this very source is updated by itself. Any other match is offered, never installed
-    /// unasked: a source can carry a different build of the same app.
+    /// unasked: a source can carry a different build of the same app. The same goes for one of an unknown version: it may be
+    /// the newer one.
     var isAutomatic: Bool
 }
 
@@ -55,7 +83,7 @@ enum UpdateRules {
             // some sources list several builds under one ID and even one name: then there is no telling which is meant
             let own = same.filter { $0.source == origin.source && $0.name == origin.name }
             guard own.count == 1, isNewer(own[0].version, than: origin.version) else { return nil }
-            return FoundUpdate(entry: own[0], isAutomatic: true)
+            return FoundUpdate(entry: own[0], isAutomatic: origin.version != UpdateOrigin.unknown)
         }
         guard same.count == 1, isNewer(same[0].version, than: version) else { return nil }
         return FoundUpdate(entry: same[0], isAutomatic: false)

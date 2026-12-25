@@ -206,6 +206,7 @@ struct LCSettingsView: View {
                     Toggle(isOn: $updateAutomatically) {
                         Text("td.updates.automatic".loc)
                     }
+                    NavigationLink("td.links.title".loc) { UpdateLinksView() }
                 } footer: {
                     Text("td.updates.automatic.about".loc)
                 }

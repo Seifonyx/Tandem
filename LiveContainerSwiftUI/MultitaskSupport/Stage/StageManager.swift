@@ -138,9 +138,11 @@ import UIKit
     @objc public func appExited(uuid: String, view: UIView) {
         guard let app = apps[uuid], app.view === view else {
             // closed from the switcher: already gone from the screen
+            NotificationCenter.default.post(name: Notification.Name("TDAppEnded"), object: nil)
             view.removeFromSuperview()
             return
         }
+        NotificationCenter.default.post(name: Notification.Name("TDAppEnded"), object: nil)
         let wasOnScreen = order.current == uuid
         let end = howItEnded(app, onScreen: wasOnScreen)
         if order.floating == uuid {

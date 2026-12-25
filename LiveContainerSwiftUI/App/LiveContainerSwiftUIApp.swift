@@ -16,7 +16,10 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
             StageManager.registerDefaults()
         }
         UpdateInstaller.cleanUp()
-        for folder in Set([LCPath.bundlePath, LCPath.lcGroupBundlePath]) {
+        let places = Set([LCPath.bundlePath, LCPath.lcGroupBundlePath]), tweaks = Set([LCPath.tweakPath, LCPath.lcGroupTweakPath])
+        let inside = { (folder: URL) in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] }
+        // whole apps, and single files of one
+        for folder in Array(places) + places.flatMap(inside).map({ $0.appendingPathComponent("Frameworks") }) + tweaks.flatMap(inside) {
             for name in UpdateFiles.recover(in: folder) {
                 TandemLog.write("updates: \(name) was closed in the middle of an update, the old version is back")
             }

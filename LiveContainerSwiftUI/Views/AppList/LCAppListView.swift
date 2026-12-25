@@ -764,7 +764,11 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             finalNewApp.spoofSDKVersion = true
         }
         finalNewApp.installationDate = Date.now
-        finalNewApp.updateOrigin = origin?.stored
+        // put in from a file over one that has a link: the link stays, which version this is isn't known
+        let kept = UpdateOrigin(appToReplace?.appInfo.updateOrigin).flatMap { old in
+            old.project.map { UpdateOrigin(project: $0, testBuilds: old.testBuilds) }
+        }
+        finalNewApp.updateOrigin = (origin ?? kept)?.stored
         
         DispatchQueue.main.async {
             if let appToReplace {
@@ -974,7 +978,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             if downloadHelper.cancelled {
                 return
             }
-            try await installIpaFile(destinationURL, origin: origin)
+            try await installIpaFile(destinationURL, origin: origin ?? UpdateOrigin(download: installUrl))
             try fileManager.removeItem(at: destinationURL)
         } catch {
             errorInfo = error.localizedDescription
