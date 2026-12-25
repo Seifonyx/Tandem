@@ -1250,6 +1250,8 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                         }
                     }
                 }
+                // from a widget: what the app should do once it is open
+                AppWidgets.tell(bundleId, encoded: components.queryItems?.first { $0.name == "td-do" }?.value)
                 if let bundleId, bundleId != "ui"{
                     Task { await launchAppWithBundleId(bundleId: bundleId, container: containerName, urlStr: urlStr, forceJIT: forceJIT) }
                 }

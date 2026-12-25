@@ -14,8 +14,13 @@ targets:
     sources:
       - App
       - path: ../../LiveContainerSwiftUI/MultitaskSupport/Stage
+      - path: ../../WidgetShared
+      - path: ../../TweakLoader/TDWidgetFeed.m
     settings:
       base:
+        SWIFT_OBJC_BRIDGING_HEADER: App/Harness-Bridging-Header.h
+        CLANG_ENABLE_OBJC_ARC: YES
+        CLANG_ENABLE_MODULES: YES
         PRODUCT_BUNDLE_IDENTIFIER: io.github.seifonyx.stageharness
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"

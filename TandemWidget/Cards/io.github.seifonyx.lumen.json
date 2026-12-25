@@ -1,0 +1,11 @@
+{
+  "title": "{alert|Ask Lumen}",
+  "text": "{alertText|Start a new chat}",
+  "icon": "sparkle",
+  "color": "#39516f",
+  "tap": "url:lumen://new",
+  "buttons": [
+    { "title": "New chat", "icon": "square.and.pencil", "action": "url:lumen://new" },
+    { "title": "Open Lumen", "icon": "bubble.left.and.bubble.right", "action": "open" }
+  ]
+}

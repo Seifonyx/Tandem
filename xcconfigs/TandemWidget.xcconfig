@@ -1,0 +1,8 @@
+//
+//  TandemWidget.xcconfig
+//  Tandem
+//
+
+#include "Global.xcconfig"
+
+PRODUCT_BUNDLE_IDENTIFIER = $(LIVECONTAINER_BUNDLE_IDENTIFIER).TandemWidget

@@ -45,6 +45,24 @@ with tempfile.TemporaryDirectory() as tmp:
             check("apps in it can play in the background", "audio" in plist["UIBackgroundModes"])
             check("LiveProcess is the app's extension", plist["CFBundleIdentifier"] == "com.kdt.livecontainer.LiveProcess")
     check("LiveProcess.appex, which each open app runs in, is there", any(p.endswith("LiveProcess.appex") for p in parts))
+    widget = os.path.join(app, "PlugIns", "TandemWidget.appex")
+    check("the widget is there", os.path.exists(widget))
+    if os.path.exists(widget):
+        plist = plistlib.load(open(os.path.join(widget, "Info.plist"), "rb"))
+        check("the widget is Tandem's", plist["CFBundleIdentifier"] == "com.kdt.livecontainer.TandemWidget" and
+              plist["NSExtension"]["NSExtensionPointIdentifier"] == "com.apple.widgetkit-extension")
+        check("iOS can read what the widget lets one choose", os.path.exists(os.path.join(widget, "Metadata.appintents")))
+        cards = sorted(n for n in os.listdir(widget) if n.endswith(".json"))
+        check("the apps' own cards are in it", "io.github.seifonyx.lumen.json" in cards)
+        for name in cards:
+            try:
+                own = json.load(open(os.path.join(widget, name), encoding="utf-8"))
+                good = isinstance(own, dict) and all("title" in b and "action" in b for b in own.get("buttons", []))
+            except ValueError:
+                good = False
+            check("%s can be read" % name, good)
+    loader = open(os.path.join(app, "Frameworks", "TweakLoader.dylib"), "rb").read()
+    check("open apps write down what a widget shows", b"io.github.seifonyx.tandem.widgets" in loader)
     for framework in ("LiveContainerSwiftUI", "LiveContainerShared", "TweakLoader", "ZSign", "CydiaSubstrate"):
         found = any(framework in n for n in zipfile.ZipFile(ipa).namelist())
         if framework == "ZSign":

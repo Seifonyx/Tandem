@@ -540,6 +540,149 @@
         }
       }
     },
+    "td.widget.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a Tandem widget to your Home Screen, hold it, and choose this app. It shows what the app is doing by itself. It is up to date while the app is open in Tandem."
+          }
+        }
+      }
+    },
+    "td.widget.locked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A locked or hidden app is never in a widget."
+          }
+        }
+      }
+    },
+    "td.widget.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets need the shared folder that AltStore or SideStore gives Tandem, and this installation has none."
+          }
+        }
+      }
+    },
+    "td.widget.piece" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show a part of its screen"
+          }
+        }
+      }
+    },
+    "td.widget.piece.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the app, go to the part you want, then come back here. The widget keeps showing that part."
+          }
+        }
+      }
+    },
+    "td.widget.piece.choose" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a part"
+          }
+        }
+      }
+    },
+    "td.widget.piece.closed %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open %@ first, go to the part you want, then come back here."
+          }
+        }
+      }
+    },
+    "td.widget.piece.remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don’t show a part of its screen"
+          }
+        }
+      }
+    },
+    "td.widget.piece.size" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change size"
+          }
+        }
+      }
+    },
+    "td.widget.piece.use" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use"
+          }
+        }
+      }
+    },
+    "td.widget.preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What it shows now"
+          }
+        }
+      }
+    },
+    "td.widget.show" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can be in widgets"
+          }
+        }
+      }
+    },
+    "td.widget.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widget"
+          }
+        }
+      }
+    },
     "lc.appBanner.addToHomeScreen" : {
       "extractionState" : "manual",
       "localizations" : {

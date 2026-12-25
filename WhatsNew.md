@@ -2,6 +2,13 @@
 
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
+## 4.0.4
+- Widgets: add a Tandem widget and choose any app in it. It shows what the app is doing by itself: what it plays, its alerts, its shortcuts.
+- Play, pause and skip from the widget while the app is playing in Tandem.
+- Show a part of any app's screen in its widget: hold the app, open its settings, tap Widget.
+- An app can have a widget made for it. Lumen has the first one.
+- Locked and hidden apps are never in a widget.
+
 ## 4.0.3
 - Add a website: tap + above your apps and paste a link. The website becomes an app of its own, full screen, with its own icon, card and sign-ins.
 - A website you added opens where you left it: the same page, at the same place on it. Switching apps never loads it again.

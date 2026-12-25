@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 
 @main
@@ -11,15 +12,23 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
+
+    func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
+        FeedScreen.shortcut = shortcutItem.type
+        completionHandler(true)
+    }
+
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
         if !CommandLine.arguments.contains("-keep") {
             ["TDHandleFraction", "TDHandleOnRight", "TDOpenApps", "TDOnScreen"].forEach { UserDefaults.standard.removeObject(forKey: $0) }
         }
         let window = UIWindow(windowScene: scene)
-        window.rootViewController = Home()
+        let isOther = CommandLine.arguments.contains("-widgets") || CommandLine.arguments.contains("-feed")
+        window.rootViewController = !isOther ? Home() : CommandLine.arguments.contains("-feed") ? FeedScreen() : UIHostingController(rootView: WidgetGallery())
         window.makeKeyAndVisible()
         self.window = window
+        if isOther { return }
         StageManager.registerDefaults()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { StageManager.shared.restore() }
     }

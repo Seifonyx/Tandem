@@ -210,6 +210,45 @@ let after = UpdateOrigin(fresh, after: linked)
 check("and then it is up to date, with the same choice", UpdateRules.find(bundleID: "x.y", version: "1.1.16", origin: after, in: [fresh]) == nil && after.testBuilds)
 check("an error page is no library", !GitHubReleases.isLibrary(Data(repeating: 60, count: 40_000)) && GitHubReleases.isLibrary(Data([0xcf, 0xfa, 0xed, 0xfe]) + Data(count: 40_000)))
 
+// widgets
+let player = WidgetApp(id: "Player.app", name: "Player", bundleID: "x.player", container: "one", version: "1")
+let clock = Date(timeIntervalSince1970: 1_800_000_000), second = clock.timeIntervalSince1970
+func says(playing: Bool? = nil, age: Double = 5, alertAge: Double? = nil, badge: Int? = nil) -> WidgetFeed {
+    WidgetFeed(time: second - age, song: playing.map { .init(title: "Song", artist: "Artist", duration: 100, elapsed: 20, at: second - 10, isPlaying: $0) },
+               cover: playing == nil ? nil : "c", shortcuts: [.init(type: "s", title: "Search")], badge: badge,
+               alert: alertAge.map { .init(title: "Hello", body: "There", at: second - $0) })
+}
+func face(_ feed: WidgetFeed?, _ content: WidgetContent = .automatic, card: WidgetCard? = nil, hasPiece: Bool = false) -> WidgetFace {
+    WidgetRules.face(player, feed, card: card, content: content, hasPiece: hasPiece, now: clock)
+}
+let playing = face(says(playing: true, alertAge: 60), hasPiece: true)
+check("what plays goes first", playing.title == "Song" && playing.text == "Artist" && playing.picture == .cover)
+check("its buttons work where it is", playing.controls.map(\.action) == [.tell("previous"), .tell("toggle"), .tell("next")] && playing.controls.allSatisfy(\.staysHere))
+check("how far it is goes on from when the app said it", playing.progress == clock.addingTimeInterval(-30)...clock.addingTimeInterval(70))
+check("an app that iOS closed doesn't go on playing", face(says(playing: true, age: 600)).progress == nil)
+check("play opens an app that stands still", face(says(playing: false)).controls.map(\.action) == [.tell("play")] && !face(says(playing: false)).controls[0].staysHere)
+check("then the chosen part of its screen", face(says(playing: false, alertAge: 60), hasPiece: true).picture == .piece)
+check("then what is new", face(says(playing: false, alertAge: 60)).title == "Hello" && face(says(alertAge: 13 * 3600)).title == "Player")
+check("an alert to come isn't told early", face(says(alertAge: -600)).title == "Player")
+check("else its shortcuts, and its name", face(says(badge: 2)).buttons.map(\.action) == [.tell("shortcut:s")] && face(says(badge: 2)).badge == 2 && face(nil).title == "Player")
+check("what was chosen, whatever else there is", face(says(playing: true), .shortcuts).title == "Player" && face(nil, .song).text == "Nothing playing")
+let ownCard = WidgetCard(title: "{song|Quiet}", text: "by {artist}", color: "#102030", cover: true, buttons: [.init(title: "New", action: "url:x://new")], tap: "shortcut:s")
+let ownFace = face(says(playing: true), card: ownCard)
+check("an app's own card comes first", ownFace.title == "Song" && ownFace.text == "by Artist" && ownFace.color == "#102030" && ownFace.picture == .cover)
+check("its buttons and its tap", ownFace.buttons.map(\.action) == [.url("x://new")] && ownFace.tap == .tell("shortcut:s"))
+check("a text without its value goes", face(nil, card: ownCard).title == "Quiet" && face(nil, card: ownCard).text == nil)
+check("a card with nothing to say leaves it to the automatic one", face(says(badge: 1), card: WidgetCard(title: "{song}")).title == "Player")
+check("but the person's own choice goes before it", face(says(alertAge: 5), .alerts, card: ownCard).title == "Hello")
+check("a card can be one line", (try? JSONDecoder().decode(WidgetCard.self, from: Data(#"{"title":"Hi"}"#.utf8)))?.title == "Hi")
+func asked(_ url: URL, _ name: String) -> String? { URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == name }?.value }
+let tapped = WidgetAction.tell("shortcut:a+b/ü").link(player)
+check("a tap opens the app and says what to do", tapped.host == "livecontainer-launch" && asked(tapped, "bundle-name") == "Player.app"
+    && asked(tapped, "container-folder-name") == "one" && asked(tapped, "td-do").flatMap { Data(base64Encoded: $0) } == Data("shortcut:a+b/ü".utf8))
+check("nothing but what is known is asked of an app", WidgetAction("screen") == .open && WidgetAction("rm") == .open && WidgetAction("next") == .tell("next"))
+check("a name never leads out of the folder", WidgetPlace.folder(of: "..", in: web("file:///a")) == nil && WidgetPlace.folder(of: "a/b", in: web("file:///a")) == nil)
+check("it looks again when the song is over", WidgetRules.nextLook(says(playing: true), now: clock) == clock.addingTimeInterval(73)
+    && WidgetRules.nextLook(nil, now: clock) == clock.addingTimeInterval(1800))
+
 // websites: the address
 check("an address without https", SiteRules.address(" miruro.tv ")?.absoluteString == "https://miruro.tv")
 check("a pasted address stays as it is", SiteRules.address("http://example.com/a?b=c")?.absoluteString == "http://example.com/a?b=c")

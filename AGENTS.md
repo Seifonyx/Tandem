@@ -65,6 +65,20 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - An added website keeps the WebsiteApp it was made with. Adding the same address again and choosing to replace it renews it.
 - Nothing in it is made for one particular site, and it blocks no ads.
 
+## Widgets (WidgetShared, TandemWidget, LiveContainerSwiftUI/Widgets, TweakLoader/TDWidgetFeed.m)
+- iOS only shows widgets of apps it installed itself, so there is one widget, Tandem's, and the person picks the app in it.
+- Everything goes through a folder per app in the app group, `Tandem/Widgets/<app folder name>` (`WidgetPlace`). Tandem makes
+  the folder (`AppWidgets.sync`), and takes it away for a locked, hidden or left out app. An app without one writes nothing.
+- `TDWidgetFeed.m` runs in every open app and writes `feed.json`: what it tells iOS anyway (now playing, shortcuts, local
+  notifications, badge). `piece.jpg` is the part of its screen in `piece.json`, every 30 seconds at most.
+- `WidgetRules.face` turns that into a `WidgetFace`, `WidgetFaceView` draws it.
+- **A widget for one app**: a `WidgetCard` in `TandemWidget/Cards/<bundle ID>.json`, or written by the app itself to
+  `Library/Application Support/TandemWidget.json`. It goes before the automatic one; the fields are in `WidgetRules.swift`.
+- Buttons: `command.json` and a Darwin notification. Play, pause and skip call what the app gave `MPRemoteCommand`. iOS pauses
+  an app that isn't playing, so everything else is a link that opens it first (`td-do` in the livecontainer:// link).
+- Tandem redraws the widget when an app wrote something. While Tandem is paused the widget looks by itself when a song ends.
+- A website plays in WebKit's own process, so its song isn't known here. The part of its screen works.
+
 ## Build, test and release
 - The tests' pictures are on the commit right after a run, as check runs "pictures" (`ci/pictures.py`): lines of
   `<test>/<name> <base64 JPEG>`.
