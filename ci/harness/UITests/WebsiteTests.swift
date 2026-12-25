@@ -47,7 +47,7 @@ final class WebsiteTests: XCTestCase {
             }
         }
         picture("no way back \(when)")
-        XCTFail("no way back \(when): \(text("page ")), \(text("loads ")), \(text("at "))", line: line)
+        XCTFail("no way back \(when): \(text("page ")), \(text("loads ")), \(text("at ")); \(app.staticTexts["probe"].label)", line: line)
     }
 
     private func goDown() -> Int {

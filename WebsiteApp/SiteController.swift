@@ -95,7 +95,34 @@ final class SiteController: UIViewController {
             MainActor.assumeIsolated { self?.keepPlace() }
         }
         open(place)
+        #if targetEnvironment(simulator)
+        probe()
+        #endif
     }
+
+    #if targetEnvironment(simulator)
+    // for the tests: whether a finger from the edge arrives, and what there is to go back to
+    private let probeLabel = UILabel()
+    private var edgePans = 0
+    private func probe() {
+        probeLabel.accessibilityIdentifier = "probe"
+        probeLabel.frame = CGRect(x: 150, y: 200, width: 4, height: 4)
+        probeLabel.alpha = 0.02
+        view.addSubview(probeLabel)
+        let pan = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(probePan))
+        pan.edges = .left
+        pan.delegate = self
+        view.addGestureRecognizer(pan)
+        Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let pans = (self.web.gestureRecognizers ?? []).filter { $0 is UIPanGestureRecognizer }.map { "\(type(of: $0)) \($0.isEnabled)" }
+                self.probeLabel.text = "back \(self.web.backForwardList.backList.count), edge \(self.edgePans), \(pans)"
+            }
+        }
+    }
+    @objc private func probePan(_ pan: UIScreenEdgePanGestureRecognizer) { if pan.state == .began { edgePans += 1 } }
+    #endif
 
     override var preferredStatusBarStyle: UIStatusBarStyle { view.backgroundColor?.resolvedColor(with: traitCollection).isDark == true ? .lightContent : .darkContent }
 
@@ -229,6 +256,12 @@ final class SiteController: UIViewController {
         }
     }
 }
+
+#if targetEnvironment(simulator)
+extension SiteController: UIGestureRecognizerDelegate {
+    func gestureRecognizer(_ one: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+}
+#endif
 
 // MARK: - Pages
 

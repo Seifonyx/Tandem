@@ -66,6 +66,7 @@ if [ "$KIND" = release ]; then title="release $VERSION ($BUILD_NO): $conclusion 
 if [ $tests_ok = yes ]; then
     t=$(new_check tests) && finish_check "$t" success "tests: success (in the release run)" "$TMP/summary.txt" "$TMP/text.txt"
 fi
+[ $TESTS = yes ] && [ -d build/out/shots ] && { python3 ci/pictures.py build/out/shots "$R" "$SHA" || echo "could not add the pictures"; }
 : > "$TMP/current-check"
 echo; cat "$TMP/summary.txt"
 exit "$st"
