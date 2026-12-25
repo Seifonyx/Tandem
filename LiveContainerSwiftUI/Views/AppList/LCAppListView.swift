@@ -72,6 +72,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
     @State private var isNavigationActive = false
     
     @State private var helpPresent = false
+    @State private var addsWebsite = false
     
     @State private var customSortViewPresent = false
     
@@ -228,6 +229,9 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                                 })
                                 Button("lc.appList.installFromUrl".loc, systemImage: "link.badge.plus", action: {
                                     Task{ await startInstallFromUrl() }
+                                })
+                                Button("td.website.add".loc, systemImage: "globe", action: {
+                                    addsWebsite = true
                                 })
                             } label: {
                                 Label("add", systemImage: "plus")
@@ -393,6 +397,9 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         }
         .fullScreenCover(isPresented: $safariViewOpened) {
             SafariView(url: $safariViewURL)
+        }
+        .sheet(isPresented: $addsWebsite) {
+            AddWebsiteView { site in Task { await addWebsite(site) } }
         }
         .sheet(isPresented: $helpPresent) {
             LCHelpView(isPresent: $helpPresent)
@@ -598,7 +605,25 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         extract(path, destination, progress)
     }
     
-    func installIpaFile(_ url:URL, origin: UpdateOrigin? = nil) async throws {
+    func addWebsite(_ site: Website) async {
+        guard !installprogressVisible else { return }
+        installprogressVisible = true
+        defer { installprogressVisible = false }
+        // its screen has to be gone before a question or a problem can show
+        try? await Task.sleep(nanoseconds: 600_000_000)
+        do {
+            guard let template = Websites.template else { throw "td.website.missing".loc }
+            try await installIpaFile(template) { try Websites.fill($0, with: site) }
+            TandemLog.write("website: added \(SiteRules.bundleID(for: site.url))")
+        } catch {
+            TandemLog.write("website: not added: \(error.localizedDescription)")
+            errorInfo = error.localizedDescription
+            errorShow = true
+        }
+    }
+
+    /// - prepare: changes the unpacked app before it is installed.
+    func installIpaFile(_ url:URL, origin: UpdateOrigin? = nil, prepare: (URL) throws -> Void = { _ in }) async throws {
         let fm = FileManager()
         
         let installProgress = Progress.discreteProgress(totalUnitCount: 100)
@@ -633,6 +658,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         }
 
         let appFolderPath = payloadPath.appendingPathComponent(appBundleName)
+        try prepare(appFolderPath)
         
         guard let newAppInfo = LCAppInfo(bundlePath: appFolderPath.path) else {
             throw "lc.appList.infoPlistCannotReadError".loc

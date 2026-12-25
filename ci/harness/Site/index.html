@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Test site</title>
+<meta name="theme-color" content="#101820">
+<style>body{margin:0;font:18px -apple-system;background:#101820;color:#fff}#top{position:fixed;top:0;left:0;right:0;background:#203040;padding:8px}
+p{height:60px;margin:0;padding:0 12px}main{padding-top:150px}a,button{display:inline-block;margin:6px 10px 6px 0;color:#9cf;font:18px -apple-system}button{background:#345;border:0;padding:6px}</style></head>
+<body><div id="top"><div id="page"></div><div id="loads"></div><div id="at">at 0</div>
+<a id="second">Second page</a><a href="http://127.0.0.1:8765/other.html">Elsewhere</a><button onclick="window.open('http://127.0.0.1:8765/other.html')">Window</button></div>
+<main id="rows"></main>
+<script>
+var query = new URLSearchParams(location.search), test = query.get('t') || '', second = query.get('p') === '2';
+document.getElementById('page').textContent = second ? 'page two' : 'page one';
+document.getElementById('second').href = '/index.html?p=2&t=' + test;
+var key = 'loads' + test, loads = Number(localStorage.getItem(key) || 0) + 1;
+localStorage.setItem(key, loads);
+document.getElementById('loads').textContent = 'loads ' + loads;
+addEventListener('scroll', function () { document.getElementById('at').textContent = 'at ' + Math.round(scrollY); });
+// the rows come late, as on a site that asks its server for them
+setTimeout(function () { for (var i = 1; i < 120; i++) { var p = document.createElement('p'); p.textContent = 'Row ' + i; document.getElementById('rows').appendChild(p); } }, 700);
+</script></body></html>

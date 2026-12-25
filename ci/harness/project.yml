@@ -19,12 +19,26 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.seifonyx.stageharness
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+  # the app each added website gets a copy of, over the pages in Site
+  Website:
+    type: application
+    platform: iOS
+    sources:
+      - path: ../../WebsiteApp
+        excludes: [Info.plist]
+      - path: ../../LiveContainerSwiftUI/Websites/SiteRules.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.seifonyx.tandem.site
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: ../../WebsiteApp/Info.plist
   StageHarnessUITests:
     type: bundle.ui-testing
     platform: iOS
     sources: [UITests]
     dependencies:
       - target: StageHarness
+      - target: Website
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.seifonyx.stageharness.uitests
@@ -32,6 +46,6 @@ targets:
 schemes:
   StageHarness:
     build:
-      targets: { StageHarness: all, StageHarnessUITests: [test] }
+      targets: { StageHarness: all, Website: all, StageHarnessUITests: [test] }
     test:
       targets: [StageHarnessUITests]

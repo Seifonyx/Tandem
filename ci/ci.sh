@@ -31,7 +31,7 @@ finish() {
 
 # 1. The rules: seconds, so a broken rule shows first.
 step "rules"
-if limit 120 swiftc -o "$RES/rules-check" LiveContainerSwiftUI/MultitaskSupport/Stage/StageLogic.swift LiveContainerSwiftUI/Updates/UpdateRules.swift ci/tests/main.swift > "$RES/logic-build.txt" 2>&1; then
+if limit 120 swiftc -o "$RES/rules-check" LiveContainerSwiftUI/MultitaskSupport/Stage/StageLogic.swift LiveContainerSwiftUI/Updates/UpdateRules.swift LiveContainerSwiftUI/Websites/SiteRules.swift ci/tests/main.swift > "$RES/logic-build.txt" 2>&1; then
     limit 30 "$RES/rules-check" | tee "$RES/logic.txt"
     grep "checks: " "$RES/logic.txt" >> "$RES/summary.txt" || say "rules checks: no result -- FAIL"
     grep "^  wrong" "$RES/logic.txt" >> "$RES/summary.txt"
@@ -66,6 +66,21 @@ if [ -d "$APP" ] && ! grep -q "ARCHIVE FAILED" "$RES/device-build.txt"; then
         $PB -c "Set :CFBundleShortVersionString $VERSION" "$plist"; $PB -c "Set :CFBundleVersion $VERSION" "$plist"
     done
     $PB -c "Add :TDBuild string $BUILD_NO" "$APP/Info.plist"
+    # the app each added website gets a copy of, zipped so that nobody signs it before Tandem does
+    step "website app"
+    SITE=build/site/Payload/Website.app
+    rm -rf build/site; mkdir -p "$SITE"
+    if limit 300 xcrun -sdk iphoneos swiftc -swift-version 5 -O -wmo -parse-as-library -module-name Website -target arm64-apple-ios15.0 \
+        -Xlinker -headerpad -Xlinker 0x2000 -o "$SITE/Website" WebsiteApp/*.swift LiveContainerSwiftUI/Websites/SiteRules.swift > "$RES/site-build.txt" 2>&1; then
+        cp WebsiteApp/Info.plist "$SITE/"; $PB -c "Set :CFBundleShortVersionString $VERSION" "$SITE/Info.plist"
+        # what Xcode would add itself
+        $PB -c "Add :MinimumOSVersion string 15.0" -c "Add :CFBundleSupportedPlatforms array" -c "Add :CFBundleSupportedPlatforms:0 string iPhoneOS" "$SITE/Info.plist"
+        codesign -f -s - "$SITE" 2>/dev/null
+        (cd build/site && zip -qry "$ROOT/$APP/Website.zip" Payload -x "*.DS_Store")
+        say "website app checks: 1 of 1 right -- PASS"
+    else
+        say "website app checks: 0 of 1 right -- FAIL (did not build)"; errors "$RES/site-build.txt" | tee -a "$RES/summary.txt"
+    fi
     rm -rf build/pack; mkdir -p build/pack/Payload
     cp -R "$APP" build/pack/Payload/
     # like LiveContainer's own build: the part for the bundled SideStore is only in its other .ipa
@@ -113,6 +128,12 @@ limit 180 xcrun simctl boot "$SIM" 2>/dev/null; limit 420 xcrun simctl bootstatu
 # a simulator kept by the keeper would run the last push's tests again
 limit 30 xcrun simctl uninstall "$SIM" io.github.seifonyx.stageharness.uitests.xctrunner 2>/dev/null
 limit 30 xcrun simctl uninstall "$SIM" io.github.seifonyx.stageharness 2>/dev/null
+limit 30 xcrun simctl uninstall "$SIM" io.github.seifonyx.tandem.site 2>/dev/null
+limit 60 xcrun simctl install "$SIM" "$(ls -d build/sim/Build/Products/*-iphonesimulator/Website.app | head -1)"
+# the website the website app opens
+python3 -m http.server 8765 --directory ci/harness/Site > "$RES/site-server.txt" 2>&1 &
+SERVER=$!
+trap 'kill $SERVER 2>/dev/null' EXIT
 
 step "switching on a simulator"
 rm -rf "$RES/tests.xcresult"

@@ -47,6 +47,15 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - LiveContainer dropped the ZSign signer after 3.8.0. Vesper signs its own updates with it, so in Tandem its one-tap
   restart after an update goes back to the list instead, where opening it signs it.
 
+## Websites as apps (LiveContainerSwiftUI/Websites, WebsiteApp)
+- `WebsiteApp` is a small app with one WKWebView. `ci/ci.sh` builds it with swiftc into `Website.zip` inside Tandem: zipped, so
+  AltStore leaves it alone. `Websites.fill` gives a copy its name, icon and `TDWebsiteAddress`, and `installIpaFile` installs it.
+- `SiteRules.swift` is in both and in ci/tests: addresses, where links go, name and icon from a page.
+- `Place.swift`: page, scroll place and WebKit's own history every 2 seconds into the website's own container
+  (`Library/Application Support/TandemWebsite`, with a log.txt), so it opens where it was after iOS closed it.
+- An added website keeps the WebsiteApp it was made with. Adding the same address again and choosing to replace it renews it.
+- Nothing in it is made for one particular site, and it blocks no ads.
+
 ## Build, test and release
 - Push `test/<name>`: builds the .ipa and tests. Push `main`: the same unless tested already, then a pre-release
   `v<version>` and altstore.json. One push per batch; don't push again while one runs. `[quick]` skips the tests on main.

@@ -53,6 +53,12 @@ with tempfile.TemporaryDirectory() as tmp:
         check("%s is in the app" % framework, found)
     shared = open(os.path.join(app, "Frameworks", "LiveContainerShared.framework", "LiveContainerShared"), "rb").read()
     check("open apps let iOS pause them with a file locked", b"io.github.seifonyx.tandem.guard" in shared and b"can-suspend-locked" in shared)
+    site = os.path.join(app, "Website.zip")
+    check("the app for websites is there", os.path.exists(site))
+    if os.path.exists(site):
+        with zipfile.ZipFile(site) as z:
+            inside = plistlib.loads(z.read("Payload/Website.app/Info.plist"))
+            check("it is a complete app", inside["CFBundleExecutable"] == "Website" and z.read("Payload/Website.app/Website")[:4] == b"\xcf\xfa\xed\xfe")
     entitlements -= {"application-identifier", "com.apple.developer.team-identifier"}
     json.dump({"entitlements": sorted(entitlements), "privacy": privacy},
               open(os.path.join(os.path.dirname(os.path.abspath(ipa)), "permissions.json"), "w"), indent=2)

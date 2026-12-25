@@ -2,6 +2,11 @@
 
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
+## 4.0.3
+- Add a website: tap + above your apps and paste a link. The website becomes an app of its own, full screen, with its own icon, card and sign-ins.
+- A website you added opens where you left it: the same page, at the same place on it. Switching apps never loads it again.
+- Links to other sites open in Safari, and a page that wants to open one by itself has to ask.
+
 ## 4.0.2
 - Apps you leave open stay open: iOS no longer ends them because one of their files was in use when you left Tandem.
 - An app that iOS closed keeps its card and opens again when you go back to it. After Tandem itself was closed, the apps you had open are still there.

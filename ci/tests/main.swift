@@ -164,6 +164,44 @@ check("closed in the middle: the next start puts it back", UpdateFiles.recover(i
 check("and only once", UpdateFiles.recover(in: folder).isEmpty && read() == "old")
 try? FileManager.default.removeItem(at: folder)
 
+// websites: the address
+check("an address without https", SiteRules.address(" miruro.tv ")?.absoluteString == "https://miruro.tv")
+check("a pasted address stays as it is", SiteRules.address("http://example.com/a?b=c")?.absoluteString == "http://example.com/a?b=c")
+check("not addresses", ["", "hello", "two words.com", "ftp://example.com", "https://", "javascript:alert(1)"].allSatisfy { SiteRules.address($0) == nil })
+let shop = URL(string: "https://www.shop.co.uk/start")!
+func web(_ address: String) -> URL { URL(string: address)! }
+check("one owner, one site", SiteRules.isSameSite(shop, web("https://pay.shop.co.uk/x")) && !SiteRules.isSameSite(shop, web("https://other.co.uk")))
+check("numbers are whole addresses", !SiteRules.isSameSite(web("http://10.0.0.1"), web("http://20.0.0.1")))
+check("the same website is the same app", SiteRules.bundleID(for: shop) == SiteRules.bundleID(for: web("https://shop.co.uk"))
+    && SiteRules.bundleID(for: shop) == "io.github.seifonyx.tandem.site.shop.co.uk")
+
+// websites: where links go
+func way(_ address: String, tapped: Bool, window: Bool = false, from page: URL? = shop) -> SiteRules.Way {
+    SiteRules.way(to: web(address), from: page, start: shop, isTapped: tapped, isNewWindow: window)
+}
+check("its own links stay", way("https://help.shop.co.uk/a", tapped: true) == .here && way("https://shop.co.uk/a", tapped: true, window: true) == .here)
+check("a tapped link to another site leaves", way("https://news.com", tapped: true) == .outside && way("https://news.com", tapped: true, window: true) == .outside)
+check("signing in elsewhere stays", way("https://accounts.google.com/x", tapped: false) == .here)
+check("and links there stay too", way("https://accounts.google.com/y", tapped: true, from: web("https://accounts.google.com/x")) == .here)
+check("a window by itself is asked about", way("https://ads.com", tapped: false, window: true) == .ask)
+check("another app by itself is asked about, tapped it opens", way("itms-apps://x", tapped: false) == .ask && way("mailto:a@b.com", tapped: true) == .outside)
+
+// websites: name and icon
+let head = """
+<head><TITLE>Miruro &middot; Watch &amp; more</TITLE><meta name="apple-mobile-web-app-title" content="Tom &amp; Co">
+<link rel='icon' sizes='96x96' href='/small.png'><link rel="icon" href="/x.svg" sizes="512x512">
+<link rel="apple-touch-icon" href="/touch.png?v=1"><link rel="apple-touch-icon" sizes="512x512" href="big.png">
+<link rel="manifest" href="/app.webmanifest"></head>
+"""
+let page = SiteRules.read(head, at: web("https://a.tv/start/"))
+check("the name a site wants on the Home Screen", page.name == "Tom & Co")
+check("the largest icon first, no drawings", page.icons.map(\.absoluteString) == ["https://a.tv/start/big.png", "https://a.tv/touch.png?v=1", "https://a.tv/small.png"])
+check("the manifest is found", page.manifest?.absoluteString == "https://a.tv/app.webmanifest")
+check("a title is cut at its first sign", SiteRules.read("<title>\n News - The best | Site</title>", at: shop).name == "News")
+check("nothing to read: the address", SiteRules.read("", at: shop) == SiteRules.Page(name: "shop.co.uk", icons: [], manifest: nil))
+let manifest = Data(#"{"icons":[{"src":"/i/192.png","sizes":"192x192"},{"src":"b.svg","sizes":"512x512"},{"src":"512.png","sizes":"512x512"}]}"#.utf8)
+check("icons of a manifest", SiteRules.icons(inManifest: manifest, at: web("https://a.tv/m/x.json")).map(\.absoluteString) == ["https://a.tv/m/512.png", "https://a.tv/i/192.png"])
+
 print("rules checks: \(checks - wrong.count) of \(checks) right -- \(wrong.isEmpty ? "PASS" : "FAIL")")
 wrong.forEach { print("  wrong: \($0)") }
 exit(wrong.isEmpty ? 0 : 1)
