@@ -69,6 +69,7 @@ final class FeedScreen: UIViewController {
     private let state = UILabel()
     private var presses: [String] = []
     private var isPlaying = true
+    private var starts: [Bool] = []
     private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("feed", isDirectory: true)
 
     override func viewDidLoad() {
@@ -94,6 +95,9 @@ final class FeedScreen: UIViewController {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         write(WidgetApp(id: "Feed.app", name: "Feed", bundleID: "x.feed", container: "me", version: "1"), WidgetPlace.app)
         write(["x": 0.0, "y": 0.5, "width": 1.0, "height": 0.25], WidgetPlace.part)
+        // the first start, one after it closed at once, and the one after that
+        starts = [TDWidgetFeedMayStart(folder.path), TDWidgetFeedMayStart(folder.path), TDWidgetFeedMayStart(folder.path)]
+        try? FileManager.default.removeItem(at: folder.appendingPathComponent("problem.txt"))
         TDWidgetFeedStart(folder.path, "me", true)
 
         let center = MPRemoteCommandCenter.shared()
@@ -151,6 +155,7 @@ final class FeedScreen: UIViewController {
             "piece \(piece == nil ? "no" : "yes")",
             "pressed \(presses.joined(separator: ",")) \(Self.shortcut)",
             "problem \((try? String(contentsOf: folder.appendingPathComponent("problem.txt"), encoding: .utf8)) ?? "none")",
+            "starts \(starts.map { $0 ? "yes" : "no" }.joined(separator: ",")), mark \(FileManager.default.fileExists(atPath: folder.appendingPathComponent("starting").path))",
             "folder \(FileManager.default.fileExists(atPath: folder.path) ? "there" : "gone")",
         ].joined(separator: "\n")
     }

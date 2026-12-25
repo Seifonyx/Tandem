@@ -71,6 +71,8 @@ apps open at once, each full screen, with switching the apps never notice; and a
   the folder (`AppWidgets.sync`), and takes it away for a locked, hidden or left out app. An app without one writes nothing.
 - `TDWidgetFeed.m` runs in every open app and writes `feed.json`: what it tells iOS anyway (now playing, shortcuts, local
   notifications, badge). `piece.jpg` is the part of its screen in `piece.json`, every 30 seconds at most.
+- An app without a folder doesn't start the helper at all, and one that closed within 6 seconds of its last start goes once
+  without it (`TDWidgetFeedMayStart`). An app that may be in widgets again has to be opened anew.
 - `WidgetRules.face` turns that into a `WidgetFace`, `WidgetFaceView` draws it.
 - **A widget for one app**: a `WidgetCard` in `TandemWidget/Cards/<bundle ID>.json`, or written by the app itself to
   `Library/Application Support/TandemWidget.json`. It goes before the automatic one; the fields are in `WidgetRules.swift`.

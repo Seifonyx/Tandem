@@ -47,6 +47,8 @@ final class WidgetTests: XCTestCase {
         waitFor("shortcuts Search")
         waitFor("alert Hello, There, badge 4")
         waitFor("piece yes")
+        // an app that closed at once starts without the helper the next time, and the mark goes when it stays open
+        waitFor("starts yes,no,yes, mark false")
         app.buttons["Press next"].tap()
         waitFor("pressed next")
         app.buttons["Press pause"].tap()

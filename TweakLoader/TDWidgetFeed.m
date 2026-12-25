@@ -478,6 +478,23 @@ static void look(void) {
     } @catch(NSException *exception) {}
 }
 
+BOOL TDWidgetFeedMayStart(NSString *folder) {
+    place = folder;
+    NSFileManager *manager = NSFileManager.defaultManager;
+    if(![manager fileExistsAtPath:pathOf(@"app.json")]) return NO;
+    NSString *mark = pathOf(@"starting");
+    if([manager fileExistsAtPath:mark]) {
+        [manager removeItemAtPath:mark error:nil];
+        note(@"closed right after its last start: this time without the widget's helper");
+        return NO;
+    }
+    if(![NSData.data writeToFile:mark atomically:NO]) return NO;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 6 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        [NSFileManager.defaultManager removeItemAtPath:mark error:nil];
+    });
+    return YES;
+}
+
 void TDWidgetFeedStart(NSString *folder, NSString *container, BOOL playsSound) {
     place = folder;
     home = container;

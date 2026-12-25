@@ -15,6 +15,7 @@ static void startWidgetFeed(void) {
     const char *home = getenv("HOME");
     if(!name.length || !home) return;
     NSString *folder = [[NSUserDefaults.lcAppGroupPath stringByAppendingPathComponent:@"Tandem/Widgets"] stringByAppendingPathComponent:name];
+    if(!TDWidgetFeedMayStart(folder)) return;
     NSArray *modes = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIBackgroundModes"];
     TDWidgetFeedStart(folder, @(home).lastPathComponent, [modes isKindOfClass:NSArray.class] && [modes containsObject:@"audio"]);
 }
