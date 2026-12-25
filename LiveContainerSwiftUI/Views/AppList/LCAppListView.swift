@@ -131,7 +131,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                 })
                 .hidden()
                 
-                UpdatesSection(install: installUpdate) { problem in
+                UpdatesSection { problem in
                     errorInfo = problem
                     errorShow = true
                 }
@@ -437,10 +437,10 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             }
         }
         .task {
-            await UpdateManager.shared.checkIfDue(install: installUpdate)
+            await UpdateManager.shared.checkIfDue()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            Task { await UpdateManager.shared.checkIfDue(install: installUpdate) }
+            Task { await UpdateManager.shared.checkIfDue() }
         }
         .searchable(text: $searchContext.query)
 
@@ -598,19 +598,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         extract(path, destination, progress)
     }
     
-    /// Replaces an app with its update. Throws when it couldn't, and then the installed version is untouched.
-    func installUpdate(_ update: UpdateManager.Update) async throws {
-        guard !installprogressVisible else { throw "td.updates.busy".loc }
-        installprogressVisible = true
-        installProgressPercentage = 0
-        defer { installprogressVisible = false }
-        let (file, response) = try await URLSession.shared.download(from: update.found.entry.url)
-        defer { try? FileManager.default.removeItem(at: file) }
-        if let status = (response as? HTTPURLResponse)?.statusCode, !(200...299).contains(status) { throw "HTTP \(status)" }
-        try await installIpaFile(file, origin: UpdateOrigin(update.found.entry), updating: update.app)
-    }
-    
-    func installIpaFile(_ url:URL, origin: UpdateOrigin? = nil, updating: LCAppModel? = nil) async throws {
+    func installIpaFile(_ url:URL, origin: UpdateOrigin? = nil) async throws {
         let fm = FileManager()
         
         let installProgress = Progress.discreteProgress(totalUnitCount: 100)
@@ -650,15 +638,6 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             throw "lc.appList.infoPlistCannotReadError".loc
         }
 
-        if let updating, newAppInfo.bundleIdentifier() != updating.appInfo.bundleIdentifier() {
-            throw "td.updates.differentApp".loc
-        }
-        // the installed version, kept until the update is signed
-        var oldVersion: URL? = nil
-        defer {
-            if let oldVersion { try? UpdateFiles.putBack(oldVersion) }
-        }
-
         var appRelativePath = "\(newAppInfo.bundleIdentifier()!.sanitizeNonACSII()).app"
         var outputFolder = LCPath.bundlePath.appendingPathComponent(appRelativePath)
         var appToReplace : LCAppModel? = nil
@@ -672,7 +651,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             }
             
             // we found a hidden app, we need to authenticate before proceeding
-            if updating == nil && sameBundleIdApp.count > 0 && !sharedModel.isHiddenAppUnlocked {
+            if sameBundleIdApp.count > 0 && !sharedModel.isHiddenAppUnlocked {
                 do {
                     if !(try await LCUtils.authenticateUser()) {
                         self.installprogressVisible = false
@@ -688,12 +667,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             
         }
         
-        if let updating {
-            appToReplace = updating
-            appRelativePath = updating.appInfo.relativeBundlePath
-            outputFolder = (updating.uiIsShared ? LCPath.lcGroupBundlePath : LCPath.bundlePath).appendingPathComponent(appRelativePath)
-            oldVersion = try UpdateFiles.setAside(outputFolder)
-        } else if fm.fileExists(atPath: outputFolder.path) || sameBundleIdApp.count > 0 {
+        if fm.fileExists(atPath: outputFolder.path) || sameBundleIdApp.count > 0 {
             appRelativePath = "\(newAppInfo.bundleIdentifier()!)_\(Int(CFAbsoluteTimeGetCurrent())).app"
             
             self.installOptions = [AppReplaceOption(isReplace: false, nameOfFolderToInstall: appRelativePath)]
@@ -726,7 +700,6 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         finalNewApp?.relativeBundlePath = appRelativePath
         
         guard let finalNewApp else {
-            if updating != nil { throw "lc.appList.appInfoInitError".loc }
             errorInfo = "lc.appList.appInfoInitError".loc
             errorShow = true
             return
@@ -748,10 +721,6 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             }, forceSign: false)
         })
         
-        if updating != nil && !signSuccess {
-            throw (signError ?? "lc.common.error").loc
-        }
-        
         // we leave it unsigned even if signing failed
         if let signError {
             if signSuccess {
@@ -770,11 +739,6 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         }
         finalNewApp.installationDate = Date.now
         finalNewApp.updateOrigin = origin?.stored
-        if let old = oldVersion {
-            // from here on the update stays
-            oldVersion = nil
-            try? fm.removeItem(at: old)
-        }
         
         DispatchQueue.main.async {
             if let appToReplace {

@@ -25,7 +25,11 @@ apps open at once, each full screen, with switching the apps never notice; and a
 
 ## Updates of the apps inside (LiveContainerSwiftUI/Updates)
 - `UpdateRules.swift`: the rules and the file swap, Foundation only. `UpdateManager.swift`: looks (hourly at most, when
-  Tandem comes on screen), installs, and the list above the apps. The install itself is `installUpdate` in LCAppListView.
+  Tandem comes on screen), and the list above the apps. `UpdateInstaller.swift`: one update, start to end, with no screen.
+- `UpdateBackground.swift`: a BGProcessingTask (`io.github.seifonyx.tandem.updates`, also in Info.plist) on power and
+  network, asked for each time Tandem goes to the background, and the notification of what was updated. iOS never runs it
+  after Tandem was closed in the app switcher, nor with Background App Refresh off. The log says `background: ...`.
+- Tandem can't replace itself: its own source is read too, and the button opens `altstore://install?url=`.
 - Each app installed from a source remembers it (`TDUpdateOrigin` in its LCAppInfo.plist). Only that source's entry of
   the same name updates it unasked. Every other match is offered: a source can carry a different build under the same ID.
 - The installed copy is set aside as `<name>.app.tandem-old` until the update is signed, and put back if it fails or

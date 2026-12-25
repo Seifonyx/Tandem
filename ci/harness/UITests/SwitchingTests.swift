@@ -184,6 +184,7 @@ final class SwitchingTests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         waitFor("Browser")
         usleep(800_000)
+        XCTAssertGreaterThan(app.frame.width, app.frame.height, "the screen did not turn")
         pull(0.6)
         waitFor("Music")
         picture("sideways")

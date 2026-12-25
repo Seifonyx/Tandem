@@ -67,13 +67,68 @@
         }
       }
     },
-    "td.updates.busy" : {
+    "td.updates.done.one %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Another app is being installed. Try again when it is done."
+            "value" : "%@ was updated"
+          }
+        }
+      }
+    },
+    "td.updates.done.version %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now version %@"
+          }
+        }
+      }
+    },
+    "td.updates.done.many %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ apps were updated"
+          }
+        }
+      }
+    },
+    "td.updates.tandem %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tandem %@"
+          }
+        }
+      }
+    },
+    "td.updates.tandem.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens AltStore and closes your open apps. If it asks about app extensions, keep them."
+          }
+        }
+      }
+    },
+    "td.updates.tandem.noStore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The store that installed Tandem could not be opened. Open it yourself and update Tandem there."
           }
         }
       }
@@ -106,7 +161,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "On Wi-Fi, for apps installed from a source in Tandem. An open app is updated after you close it. Other apps with a newer version in your sources are listed above your apps, and wait for you."
+            "value" : "On Wi-Fi, for apps installed from a source in Tandem. Tandem looks when you open it, and while it is closed whenever iOS allows, usually while charging. Closing Tandem in the app switcher stops that until you open it again. An open app is updated after you close it. Other apps with a newer version in your sources are listed above your apps, and wait for you."
           }
         }
       }

@@ -96,6 +96,17 @@ check("an app from a file with two candidates is left alone", find(nil, [entry("
 check("a different app is never a match", find(nil, [entry("9.0", id: "com.other")]) == nil)
 check("the origin survives being stored", UpdateOrigin(origin.stored) == origin && UpdateOrigin(["source": "s1"]) == nil)
 
+// updates: Tandem itself
+let tandem = entry("4.0.1", name: "Tandem", id: "com.kdt.livecontainer")
+check("a newer Tandem is noticed", UpdateRules.own("4.0.0", in: [entry("9.0"), tandem]) == tandem)
+check("this Tandem is not", UpdateRules.own("4.0.1", in: [tandem]) == nil && UpdateRules.own("4.1", in: [tandem]) == nil)
+check("another app never counts as Tandem", UpdateRules.own("4.0.0", in: [entry("9.0")]) == nil)
+let ipa = URL(string: "https://example.com/v4.0.1/Tandem.ipa?a=1&b=2")!
+let store = UpdateRules.storeLink(ipa, format: "altstore://install?url=%@")
+check("the store gets the whole address", store?.scheme == "altstore" && store?.host == "install"
+    && store.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems } == [URLQueryItem(name: "url", value: ipa.absoluteString)])
+check("what was updated, in one line", UpdateRules.list([.init(name: "Lumen", version: "0.13"), .init(name: "Player", version: "2")]) == "Lumen 0.13, Player 2")
+
 // updates: the installed copy is never lost
 let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tandem-\(UUID().uuidString)")
 let installed = folder.appendingPathComponent("com.player.app")

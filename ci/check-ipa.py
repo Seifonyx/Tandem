@@ -25,6 +25,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check("the app is called Tandem", info["CFBundleDisplayName"] == "Tandem")
     check("the app keeps the livecontainer:// address", any("livecontainer" in t.get("CFBundleURLSchemes", []) for t in info["CFBundleURLTypes"]))
     check("the app can play in the background", "audio" in info["UIBackgroundModes"])
+    check("iOS may wake it to update apps", "processing" in info["UIBackgroundModes"]
+          and "io.github.seifonyx.tandem.updates" in info["BGTaskSchedulerPermittedIdentifiers"])
     entitlements, privacy = set(), {}
     parts = [app] + [os.path.join(app, "PlugIns", p) for p in sorted(os.listdir(os.path.join(app, "PlugIns")))]
     for part in parts:

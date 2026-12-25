@@ -61,6 +61,27 @@ enum UpdateRules {
         return FoundUpdate(entry: same[0], isAutomatic: false)
     }
 
+    /// A newer Tandem in Tandem's own source.
+    static func own(_ version: String, in entries: [UpdateEntry]) -> UpdateEntry? {
+        entries.first { $0.bundleID == "com.kdt.livecontainer" && isNewer($0.version, than: version) }
+    }
+
+    /// The link that makes AltStore or SideStore install an .ipa. `format` is theirs, with %@ for the address.
+    static func storeLink(_ ipa: URL, format: String) -> URL? {
+        guard let address = ipa.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return nil }
+        return URL(string: format.replacingOccurrences(of: "%@", with: address))
+    }
+
+    /// An update that is in place.
+    struct Done: Equatable {
+        var name: String
+        var version: String
+    }
+
+    static func list(_ done: [Done]) -> String {
+        done.map { "\($0.name) \($0.version)" }.joined(separator: ", ")
+    }
+
     static func isNewer(_ version: String, than other: String) -> Bool {
         let a = parts(version), b = parts(other)
         for index in 0..<max(a.count, b.count) {
