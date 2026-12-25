@@ -35,6 +35,21 @@ final class WebsiteTests: XCTestCase {
         add(shot)
     }
 
+    /// A finger from the left edge to the right, as slow, as usual and as fast.
+    private func goBack(_ when: String, line: UInt = #line) {
+        let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.6))
+        for (start, velocity) in [(0.0, XCUIGestureVelocity.default), (0.004, .slow), (0.01, .fast)] {
+            app.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.6))
+                .press(forDuration: 0.03, thenDragTo: end, withVelocity: velocity, thenHoldForDuration: 0)
+            if app.webViews.staticTexts["page one"].waitForExistence(timeout: 6) {
+                print("went back \(when) from \(start) at \(velocity.rawValue)")
+                return
+            }
+        }
+        picture("no way back \(when)")
+        XCTFail("no way back \(when): \(text("page ")), \(text("loads ")), \(text("at "))", line: line)
+    }
+
     private func goDown() -> Int {
         waitFor("Row 5")
         app.swipeUp()
@@ -77,9 +92,17 @@ final class WebsiteTests: XCTestCase {
         XCTAssertEqual(Double(scrolled), Double(place), accuracy: 5)
         picture("website opened again")
         // and the page before it is still behind it
-        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
-        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        goBack("after it was closed")
+    }
+
+    /// The same swipe without closing it, so a failure above says whether the history or the swipe is to blame.
+    func testASwipeGoesBack() {
+        open()
         waitFor("page one")
+        app.webViews.links["Second page"].tap()
+        waitFor("page two")
+        waitFor("Row 5")
+        goBack("while open")
     }
 
     func testLinksToOtherSitesOpenInSafari() {
