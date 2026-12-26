@@ -55,24 +55,26 @@ enum SiteRules {
         case here
         /// Opens in Safari, or in the app the address belongs to.
         case outside
-        /// The page did it by itself, without a link that was tapped: only when the person agrees.
-        case ask
+        /// The page did it by itself, without a link that was tapped. Nearly always an advertisement.
+        case never
     }
 
     /// Where a page that wants to go somewhere may go.
     /// - isTapped: a link was tapped, and not merely forwarded from one that stayed here.
     static func way(to url: URL, from page: URL?, start: URL, isTapped: Bool, isNewWindow: Bool) -> Way {
-        guard ["http", "https", "about", "blob", "data"].contains(url.scheme?.lowercased() ?? "") else { return isTapped ? .outside : .ask }
-        if url.host == nil || isSameSite(url, start) || isSameSite(url, page) { return .here }
+        guard ["http", "https", "about", "blob", "data"].contains(url.scheme?.lowercased() ?? "") else { return isTapped ? .outside : .never }
+        if url.host == nil || isSameSite(url, start) || isSameSite(url, page) || isSignIn(url) { return .here }
         if isTapped { return .outside }
         // signing in goes through other sites and comes back
-        return isNewWindow ? .ask : .here
+        return isNewWindow ? .never : .here
     }
 
     /// Windows for signing in have to stay connected to the page that opened them.
     static func isSignIn(_ url: URL) -> Bool {
-        ["accounts.google.com", "appleid.apple.com", "www.facebook.com", "m.facebook.com", "login.microsoftonline.com", "login.live.com",
-         "discord.com", "github.com", "api.twitter.com", "twitter.com", "x.com", "id.twitch.tv", "anilist.co", "myanimelist.net"].contains(url.host?.lowercased() ?? "")
+        guard url.scheme?.lowercased() == "https", let host = url.host?.lowercased() else { return false }
+        if ["accounts.google.com", "appleid.apple.com", "login.microsoftonline.com", "login.live.com", "id.twitch.tv"].contains(host) { return true }
+        let words: Set<String> = ["oauth", "oauth2", "authorize", "openid", "sso", "login", "signin", "sign-in"]
+        return url.path.lowercased().split(separator: "/").contains { words.contains(String($0)) }
     }
 
     // MARK: the page
@@ -82,6 +84,8 @@ enum SiteRules {
         /// Best first.
         var icons: [URL]
         var manifest: URL?
+        /// The colour the site has around it: red, green and blue, 0 to 1.
+        var color: [Double]?
     }
 
     static func read(_ html: String, at url: URL) -> Page {
@@ -109,7 +113,28 @@ enum SiteRules {
         let candidates = [names["apple-mobile-web-app-title"], names["application-name"], names["og:site_name"], title.map(firstPart)]
         let name = candidates.compactMap { $0.map(plain) }.first { !$0.isEmpty } ?? host
         let ordered = icons.sorted { $0.size > $1.size } + smallIcons.sorted { $0.size > $1.size }
-        return Page(name: String(name.prefix(30)), icons: ordered.map(\.url), manifest: manifest)
+        return Page(name: String(name.prefix(30)), icons: ordered.map(\.url), manifest: manifest,
+                    color: names["theme-color"].flatMap(color))
+    }
+
+    /// "#080808" or "#fff". Other ways to write a colour aren't worth reading here.
+    static func color(_ text: String) -> [Double]? {
+        var digits = text.trimmingCharacters(in: .whitespaces)
+        guard digits.hasPrefix("#") else { return nil }
+        digits.removeFirst()
+        if digits.count == 3 { digits = digits.map { "\($0)\($0)" }.joined() }
+        guard digits.count == 6, let value = Int(digits, radix: 16) else { return nil }
+        return [value >> 16, value >> 8 & 255, value & 255].map { Double($0) / 255 }
+    }
+
+    static func brightness(_ color: [Double]) -> Double {
+        color.count == 3 ? 0.299 * color[0] + 0.587 * color[1] + 0.114 * color[2] : 1
+    }
+
+    /// What goes behind a see-through icon, so that it can be seen: a white logo on white is nothing at all.
+    static func backdrop(logo: Double, site: [Double]?) -> [Double] {
+        if let site, abs(brightness(site) - logo) > 0.4 { return site }
+        return logo > 0.6 ? [0.07, 0.08, 0.1] : [1, 1, 1]
     }
 
     /// The icons a manifest lists, best first.

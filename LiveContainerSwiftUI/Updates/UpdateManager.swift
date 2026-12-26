@@ -40,6 +40,7 @@ final class UpdateManager: ObservableObject {
                 // its process still holds its files for a moment
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
                 await self?.installAutomatic()
+                await self?.renewWebsites()
             }
         }
     }
@@ -53,6 +54,7 @@ final class UpdateManager: ObservableObject {
             await UpdateBackground.askToNotify()
         }
         await installAutomatic()
+        await renewWebsites()
     }
 
     /// In the moment iOS gave (UpdateBackground).
@@ -166,6 +168,26 @@ final class UpdateManager: ObservableObject {
     }
 
     // MARK: installing
+
+    /// Added websites get what a new Tandem brings for them. One that is open gets it when it is closed.
+    private func renewWebsites() async {
+        guard installing == nil, DataManager.shared.model.multiLCStatus != 2 else { return }
+        for app in DataManager.shared.model.apps where Websites.isOld(app) && !isRunning(app) {
+            let id: String = app.appInfo.relativeBundlePath
+            guard !failed.contains(id), installing == nil else { continue }
+            installing = id
+            defer { installing = nil }
+            let extra = ExtraTime()
+            defer { extra.giveBack() }
+            do {
+                try await UpdateInstaller.renew(website: app, isRunning: isRunning)
+                log("renewed the website \(app.displayName)")
+            } catch {
+                if !canWait(error) { failed.insert(id) }
+                log("the website \(app.displayName) stays as it was: \(error.localizedDescription)")
+            }
+        }
+    }
 
     private func installAutomatic() async {
         guard UserDefaults.standard.bool(forKey: Self.automaticKey), !updates.isEmpty, !isInstallingAutomatic else { return }

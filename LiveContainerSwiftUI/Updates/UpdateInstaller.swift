@@ -46,8 +46,27 @@ enum UpdateInstaller {
         guard let info = LCAppInfo(bundlePath: new.path) else { throw "lc.appList.infoPlistCannotReadError".loc }
         guard info.bundleIdentifier() == app.appInfo.bundleIdentifier() else { throw "td.updates.differentApp".loc }
         try Task.checkCancellation()
+        // it may have been opened during the download
+        try await swap(app, for: new, origin: UpdateOrigin(update.found.entry, after: UpdateOrigin(app.appInfo.updateOrigin)).stored, isRunning: isRunning)
+    }
 
-        // it may have been opened during the download; from here on it can't be until the update is done
+    /// The same website, address, name and saved things, in the WebsiteApp this Tandem came with.
+    static func renew(website app: LCAppModel, isRunning: @MainActor (LCAppModel) -> Bool) async throws {
+        guard let template = Websites.template else { throw "td.website.missing".loc }
+        let fm = FileManager.default
+        let work = fm.temporaryDirectory.appendingPathComponent(folderPrefix + UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: work, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: work) }
+        let site = try await Websites.added(app)
+        let new = try await unpack(template, to: work)
+        try Websites.fill(new, with: site)
+        try await swap(app, for: new, origin: app.appInfo.updateOrigin, isRunning: isRunning)
+    }
+
+    /// Puts the unpacked app in the place of the installed one, which is back if anything fails.
+    private static func swap(_ app: LCAppModel, for new: URL, origin: [String: String]?, isRunning: @MainActor (LCAppModel) -> Bool) async throws {
+        let fm = FileManager.default
+        // from here on it can't be opened until the update is done
         guard !isRunning(app) else { throw UpdateProblem.running(app.displayName) }
         app.isAppRunning = true
         defer { app.isAppRunning = false }
@@ -62,7 +81,7 @@ enum UpdateInstaller {
             try await sign(installed, like: app)
             LCAppModel.copy(fromApp: app, toAppInfo: installed)
             installed.installationDate = Date.now
-            installed.updateOrigin = UpdateOrigin(update.found.entry, after: UpdateOrigin(app.appInfo.updateOrigin)).stored
+            installed.updateOrigin = origin
             try? fm.removeItem(at: old)
             show(installed, insteadOf: app)
         } catch {
@@ -127,14 +146,19 @@ enum UpdateInstaller {
         try fm.moveItem(at: file, to: ipa)
         if let status = (response as? HTTPURLResponse)?.statusCode, !(200...299).contains(status) { throw "HTTP \(status)" }
 
+        let app = try await unpack(ipa, to: work)
+        try? fm.removeItem(at: ipa)
+        return app
+    }
+
+    private static func unpack(_ ipa: URL, to work: URL) async throws -> URL {
         let from = ipa.path, to = work.path
         let result = await Task.detached(priority: .utility) {
             extract(from, to, Progress.discreteProgress(totalUnitCount: 100))
         }.value
         guard result == 0 else { throw "lc.appList.urlFileIsNotIpaError".loc }
-        try? fm.removeItem(at: ipa)
         let payload = work.appendingPathComponent("Payload")
-        guard let name = try fm.contentsOfDirectory(atPath: payload.path).first(where: { $0.hasSuffix(".app") }) else {
+        guard let name = try FileManager.default.contentsOfDirectory(atPath: payload.path).first(where: { $0.hasSuffix(".app") }) else {
             throw "lc.appList.bundleNotFondError".loc
         }
         return payload.appendingPathComponent(name)

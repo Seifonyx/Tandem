@@ -11,3 +11,4 @@ Dependencies/OpenSSL.xcframework
 # made by ci/ci.sh
 build/
 ci/harness/StageHarness.xcodeproj
+ci/harness/Site/film.mp4

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Watch</title><meta name="theme-color" content="#101820">
+<style>body{margin:0;font:18px -apple-system;background:#101820;color:#fff}div{padding:4px 12px}button{background:#345;border:0;color:#9cf;font:18px -apple-system;padding:8px;margin:6px}
+#frame{padding:0;height:260px}#sheet{display:none;position:fixed;inset:0;z-index:5}</style></head>
+<body><div>watch page</div><div id="loads"></div><div id="windows">windows 0</div><div id="taps">taps 0</div><div id="frame"></div>
+<button id="any">Anything</button><button id="fake">Fake click</button><button id="clear">Clear sheet</button><button id="send">Send away</button>
+<a id="sheet" target="_blank" href="http://127.0.0.1:8765/other.html?sheet"></a>
+<script>
+var other = 'http://127.0.0.1:8765/', windows = 0, taps = 0;
+function put(id, text) { document.getElementById(id).textContent = text; }
+var key = 'watch' + location.search, loads = Number(localStorage.getItem(key) || 0) + 1;
+localStorage.setItem(key, loads); put('loads', 'loads ' + loads);
+// the way sites with advertisements do it: every tap is taken until a window opens, then it is left alone
+addEventListener('click', function (event) {
+  if (event.target.id !== 'any' || windows) return;
+  event.stopImmediatePropagation(); event.preventDefault();
+  if (window.open(other + 'other.html?ad', '_blank')) { windows += 1; put('windows', 'windows ' + windows); }
+}, true);
+any.onclick = function () { taps += 1; put('taps', 'taps ' + taps); };
+fake.onclick = function () { var a = document.createElement('a'); a.href = other + 'other.html?fake'; a.target = '_blank'; document.body.appendChild(a); a.click(); a.remove(); };
+clear.onclick = function () { sheet.style.display = 'block'; };
+sheet.onclick = function () { setTimeout(function () { sheet.style.display = 'none'; }, 0); };
+send.onclick = function () { window.open(location.href, '_blank'); setTimeout(function () { location.href = other + 'other.html?sent'; }, 300); };
+// a player from another site, in a frame, in a shadow root; the page around it makes it fill the screen
+var root = document.getElementById('frame').attachShadow({ mode: 'open' }), frame = document.createElement('iframe'), port;
+frame.style.cssText = 'width:100%;height:100%;border:0;background:#000';
+frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; frame.allowFullscreen = true;
+frame.sandbox.add('allow-popups', 'allow-popups-to-escape-sandbox', 'allow-same-origin', 'allow-scripts', 'allow-presentation', 'allow-orientation-lock');
+frame.onload = function () {
+  var line = new MessageChannel(); port = line.port1;
+  port.onmessage = function () { if (document.fullscreenElement) document.exitFullscreen(); else frame.requestFullscreen().catch(function (e) { port.postMessage('refused ' + e.message); }); };
+  frame.contentWindow.postMessage('connect', '*', [line.port2]);
+};
+document.addEventListener('fullscreenchange', function () { port.postMessage(document.fullscreenElement ? 'is full' : 'not full'); });
+frame.src = other + 'player.html'; root.appendChild(frame);
+</script></body></html>

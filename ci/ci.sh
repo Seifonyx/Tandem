@@ -132,7 +132,8 @@ limit 30 xcrun simctl uninstall "$SIM" io.github.seifonyx.stageharness.uitests.x
 limit 30 xcrun simctl uninstall "$SIM" io.github.seifonyx.stageharness 2>/dev/null
 limit 30 xcrun simctl uninstall "$SIM" io.github.seifonyx.tandem.site 2>/dev/null
 limit 60 xcrun simctl install "$SIM" "$(ls -d build/sim/Build/Products/*-iphonesimulator/Website.app | head -1)"
-# the website the website app opens
+# the website the website app opens, with a short film in pieces, as sites send it
+limit 120 xcrun swift ci/harness/film.swift ci/harness/Site/film.mp4 > "$RES/film.txt" 2>&1 || say "film checks: 0 of 1 right -- FAIL ($(tail -1 "$RES/film.txt" | cut -c1-200))"
 python3 -m http.server 8765 --directory ci/harness/Site > "$RES/site-server.txt" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT

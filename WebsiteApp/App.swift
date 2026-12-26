@@ -31,7 +31,8 @@ final class SiteScene: UIResponder, UIWindowSceneDelegate {
         // the tests bring their own address
         let address = ProcessInfo.processInfo.environment["TDWebsiteAddress"] ?? info["TDWebsiteAddress"] as? String ?? ""
         let name = info["CFBundleDisplayName"] as? String ?? "Website"
-        let site = SiteController(start: URL(string: address) ?? URL(string: "about:blank")!, name: name)
+        let site = SiteController(start: URL(string: address) ?? URL(string: "about:blank")!, name: name,
+                                  color: UIColor(parts: info["TDWebsiteColor"] as? [Double]))
         let window = UIWindow(windowScene: scene)
         window.rootViewController = site
         window.makeKeyAndVisible()

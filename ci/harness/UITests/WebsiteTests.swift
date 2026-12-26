@@ -105,15 +105,57 @@ final class WebsiteTests: XCTestCase {
         XCTAssertEqual(text("loads "), "loads 1")
     }
 
-    func testAPageHasToAskBeforeItOpensAnotherSite() {
-        open()
-        waitFor("page one")
-        app.webViews.buttons["Window"].tap()
-        XCTAssertTrue(app.buttons["Open"].waitForExistence(timeout: 5))
-        picture("website asks")
-        XCTAssertEqual(app.state, .runningForeground)
-        app.buttons["Open"].tap()
-        XCTAssertTrue(XCUIApplication(bundleIdentifier: "com.apple.mobilesafari").wait(for: .runningForeground, timeout: 15))
+    private func player() {
+        open("http://localhost:8765/watch.html?t=\(UUID().uuidString)")
+        waitFor("watch page")
+        waitFor("player ready")
+    }
+
+    /// Like a site with advertisements: the first tap wants a window, and the tap is lost for as long as it gets none.
+    func testAWindowThePageOpensByItselfIsNeitherShownNorAskedAbout() {
+        player()
+        app.webViews.buttons["Anything"].tap()
+        waitFor("windows 1")
+        app.webViews.buttons["Anything"].tap()
+        waitFor("taps 1")
+        waitFor("windows 1")
+        // a click no finger made, a clear sheet that is a link, and the page itself sent away
+        for trick in ["Fake click", "Clear sheet", "Send away"] {
+            app.webViews.buttons[trick].tap()
+            // the sheet lies over everything now, and takes this tap
+            if trick == "Clear sheet" { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).tap() }
+            sleep(2)
+            XCTAssertEqual(app.state, .runningForeground, trick)
+            XCTAssertEqual(text("watch"), "watch page", trick)
+            XCTAssertFalse(app.buttons["Open"].exists, trick)
+        }
+        picture("website without windows")
+        // and it was never loaded again
+        XCTAssertEqual(text("loads "), "loads 1")
+    }
+
+    func testAPlayerInAFramePlaysAndFillsTheScreen() {
+        player()
+        app.webViews.buttons["Play"].tap()
+        waitFor("playing")
+        picture("website plays")
+        app.webViews.buttons["Full"].tap()
+        waitFor("is full")
+        // and stays so
+        sleep(4)
+        waitFor("is full")
+        XCTAssertFalse(app.webViews.staticTexts["watch page"].isHittable)
+        picture("website full screen")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        picture("website full screen on its side")
+        waitFor("is full")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+        app.webViews.buttons["Full"].tap()
+        waitFor("not full")
+        waitFor("watch page")
+        waitFor("still playing")
     }
 
     func testASiteThatCannotBeReachedSaysSo() {

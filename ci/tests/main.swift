@@ -268,8 +268,11 @@ check("its own links stay", way("https://help.shop.co.uk/a", tapped: true) == .h
 check("a tapped link to another site leaves", way("https://news.com", tapped: true) == .outside && way("https://news.com", tapped: true, window: true) == .outside)
 check("signing in elsewhere stays", way("https://accounts.google.com/x", tapped: false) == .here)
 check("and links there stay too", way("https://accounts.google.com/y", tapped: true, from: web("https://accounts.google.com/x")) == .here)
-check("a window by itself is asked about", way("https://ads.com", tapped: false, window: true) == .ask)
-check("another app by itself is asked about, tapped it opens", way("itms-apps://x", tapped: false) == .ask && way("mailto:a@b.com", tapped: true) == .outside)
+check("a window by itself is never opened", way("https://ads.com", tapped: false, window: true) == .never)
+check("a window for signing in is", way("https://discord.com/oauth2/authorize?x=1", tapped: false, window: true) == .here
+    && way("https://github.com/login/oauth/authorize", tapped: true) == .here)
+check("the same sites are other sites otherwise", way("https://discord.com/invite/x", tapped: true) == .outside && way("https://x.com/a", tapped: false, window: true) == .never)
+check("another app by itself never opens, tapped it does", way("itms-apps://x", tapped: false) == .never && way("mailto:a@b.com", tapped: true) == .outside)
 
 // websites: name and icon
 let head = """
@@ -281,6 +284,11 @@ let head = """
 let page = SiteRules.read(head, at: web("https://a.tv/start/"))
 check("the name a site wants on the Home Screen", page.name == "Tom & Co")
 check("the largest icon first, no drawings", page.icons.map(\.absoluteString) == ["https://a.tv/start/big.png", "https://a.tv/touch.png?v=1", "https://a.tv/small.png"])
+check("the colour of the site", SiteRules.read("<meta name='theme-color' content='#080808'>", at: shop).color == [8, 8, 8].map { Double($0) / 255 }
+    && SiteRules.color("#fff") == [1, 1, 1] && SiteRules.color("red") == nil && SiteRules.color("#12345") == nil)
+check("a white logo is never on white", SiteRules.backdrop(logo: 1, site: [0.03, 0.03, 0.03]) == [0.03, 0.03, 0.03]
+    && SiteRules.brightness(SiteRules.backdrop(logo: 1, site: [1, 1, 1])) < 0.2 && SiteRules.brightness(SiteRules.backdrop(logo: 1, site: nil)) < 0.2)
+check("a dark logo is on something light", SiteRules.backdrop(logo: 0.1, site: [0, 0, 0]) == [1, 1, 1] && SiteRules.backdrop(logo: 0.1, site: nil) == [1, 1, 1])
 check("the manifest is found", page.manifest?.absoluteString == "https://a.tv/app.webmanifest")
 check("a title is cut at its first sign", SiteRules.read("<title>\n News - The best | Site</title>", at: shop).name == "News")
 check("nothing to read: the address", SiteRules.read("", at: shop) == SiteRules.Page(name: "shop.co.uk", icons: [], manifest: nil))

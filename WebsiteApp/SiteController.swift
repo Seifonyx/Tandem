@@ -23,10 +23,23 @@ final class SiteController: UIViewController {
     private var lastAsked: URL?
     /// A tapped link that stayed here is loading: where the site forwards it to is part of it.
     private var isFollowing = false
+    private let eyes = Eyes()
+    private let color: UIColor?
+    /// The website itself, also where its address forwards to.
+    private var homes: [URL]
+    private var isGoingHome = false
+    private var home: String?
+    /// Windows the page opened by itself, kept a moment so that it believes in them.
+    private var windows: [QuietWindow] = []
+    private var lastWindow = Date.distantPast
+    /// A page is on its way. The frames inside one load all the time, that is nobody's business.
+    private var isOnItsWay = false
 
-    init(start: URL, name: String) {
+    init(start: URL, name: String, color: UIColor? = nil) {
         self.start = start
         self.name = name
+        self.color = color
+        homes = [start]
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -38,11 +51,16 @@ final class SiteController: UIViewController {
         let configuration = WKWebViewConfiguration()
         configuration.allowsInlineMediaPlayback = true
         configuration.allowsPictureInPictureMediaPlayback = true
+        // an app's player starts when it is told to, also when that comes a moment after the tap or from the page around it
+        configuration.mediaTypesRequiringUserActionForPlayback = []
         // sites look for Safari's name before they send the page made for iPhones
         let system = ProcessInfo.processInfo.operatingSystemVersion
         configuration.applicationNameForUserAgent = "Version/\(system.majorVersion).\(system.minorVersion) Mobile/15E148 Safari/604.1"
         if #available(iOS 15.4, *) { configuration.preferences.isElementFullscreenEnabled = true }
+        eyes.watch(configuration)
         let web = WKWebView(frame: .zero, configuration: configuration)
+        // only for someone who turned on Web Inspector in the iPhone's settings
+        if #available(iOS 16.4, *) { web.isInspectable = true }
         web.allowsBackForwardNavigationGestures = true
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -54,7 +72,7 @@ final class SiteController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         let place = Place.load(start: start)
-        paint(UIColor(parts: place?.color) ?? .systemBackground)
+        paint(UIColor(parts: place?.color) ?? color ?? .systemBackground)
 
         for part in [web, progress, trouble, notice] as [UIView] {
             part.translatesAutoresizingMaskIntoConstraints = false
@@ -91,6 +109,9 @@ final class SiteController: UIViewController {
             web.observe(\.underPageBackgroundColor) { [weak self] _, _ in MainActor.assumeIsolated { self?.followColor() } },
             web.observe(\.url) { [weak self] _, _ in MainActor.assumeIsolated { self?.pageChanged() } },
         ]
+        if #available(iOS 16.0, *) {
+            watching.append(web.observe(\.fullscreenState) { [weak self] web, _ in MainActor.assumeIsolated { self?.fullScreenChanged(web.fullscreenState.rawValue) } })
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.keepPlace() }
         }
@@ -118,12 +139,28 @@ final class SiteController: UIViewController {
 
     private func followColor() {
         guard web.url != nil else { return }
-        paint(web.themeColor ?? web.underPageBackgroundColor ?? .systemBackground)
+        if let color = web.themeColor {
+            paint(color)
+        } else if !isOnItsWay {
+            // before a page is there its background is white, whatever it is going to be
+            paint(web.underPageBackgroundColor ?? .systemBackground)
+        }
     }
 
     private func showProgress() {
-        progress.isHidden = !web.isLoading
-        progress.setProgress(Float(web.estimatedProgress), animated: web.isLoading)
+        progress.isHidden = !isOnItsWay
+        progress.setProgress(Float(web.estimatedProgress), animated: isOnItsWay)
+    }
+
+    private func arrived() {
+        isOnItsWay = false
+        showProgress()
+        followColor()
+    }
+
+    private func fullScreenChanged(_ state: Int) {
+        let size = view.window?.bounds.size ?? .zero
+        Place.log("full screen: \(["no", "coming", "yes", "going"].indices.contains(state) ? ["no", "coming", "yes", "going"][state] : "\(state)"), \(Int(size.width))x\(Int(size.height))")
     }
 
     // MARK: the place
@@ -135,6 +172,10 @@ final class SiteController: UIViewController {
             return
         }
         Place.log("opened again where it was, \(Int(place.scroll)) down, with its history: \(place.session != nil)")
+        if let kept = place.home, let url = URL(string: kept) {
+            home = kept
+            homes.append(url)
+        }
         startScrolling(to: place.scroll)
         lastAsked = page
         guard let session = place.session else {
@@ -152,6 +193,7 @@ final class SiteController: UIViewController {
 
     private func go(to url: URL) {
         lastAsked = url
+        isGoingHome = url == start
         web.load(URLRequest(url: url))
     }
 
@@ -164,7 +206,7 @@ final class SiteController: UIViewController {
         guard now != kept else { return }
         kept = now
         Place(start: start.absoluteString, page: page.absoluteString, scroll: scroll, session: web.interactionState as? Data,
-              color: view.backgroundColor?.resolvedColor(with: traitCollection).parts).save()
+              color: view.backgroundColor?.resolvedColor(with: traitCollection).parts, home: home).save()
     }
 
     private func startScrolling(to scroll: Double) {
@@ -194,15 +236,25 @@ final class SiteController: UIViewController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.scrollBack() }
     }
 
+    private func isHome(_ url: URL) -> Bool { homes.contains { SiteRules.isSameSite($0, url) } }
+
+    private func way(to url: URL, isTapped: Bool, isNewWindow: Bool) -> SiteRules.Way {
+        isHome(url) ? .here : SiteRules.way(to: url, from: web.url, start: start, isTapped: isTapped, isNewWindow: isNewWindow)
+    }
+
+    private func refused(_ url: URL, _ what: String) {
+        Place.log("\(what) to \(url.host ?? url.scheme ?? "?") by the page itself, not opened")
+    }
+
     private func pageChanged() {
         guard let url = web.url, url.host != nil else { return }
-        if SiteRules.isSameSite(url, start) {
+        if isHome(url) {
             notice.endStaying()
         } else {
             notice.show("This is \(SiteRules.site(of: url.host ?? ""))", button: "Back to \(name)", stays: true) { [weak self] in
                 guard let self else { return }
                 // the last page of the website itself, or its start
-                if let last = self.web.backForwardList.backList.last(where: { SiteRules.isSameSite($0.url, self.start) }) {
+                if let last = self.web.backForwardList.backList.last(where: { self.isHome($0.url) }) {
                     self.web.go(to: last)
                 } else {
                     self.go(to: self.start)
@@ -217,6 +269,7 @@ final class SiteController: UIViewController {
         let error = error as NSError
         web.scrollView.refreshControl?.endRefreshing()
         isFollowing = false
+        arrived()
         // stopped for another page, or a link that was sent to Safari
         if error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled { return }
         if error.domain == "WebKitErrorDomain" { return }
@@ -235,8 +288,7 @@ final class SiteController: UIViewController {
     }
 
     fileprivate func ask(about url: URL) {
-        let isPage = url.scheme?.hasPrefix("http") == true
-        notice.show("\(name) wants to open \(isPage ? SiteRules.site(of: url.host ?? "") : "another app")", button: "Open", stays: false) { [weak self] in
+        notice.show("Download \(url.lastPathComponent)", button: "Open in Safari", stays: false) { [weak self] in
             self?.leave(to: url)
         }
     }
@@ -257,8 +309,15 @@ extension SiteController: WKNavigationDelegate {
         guard let frame = action.targetFrame else { return decisionHandler(.allow) }
         let scheme = url.scheme?.lowercased() ?? ""
         guard frame.isMainFrame || !["http", "https", "about", "blob", "data"].contains(scheme) else { return decisionHandler(.allow) }
-        let isLink = action.navigationType == .linkActivated
-        switch SiteRules.way(to: url, from: webView.url, start: start, isTapped: isLink && !isFollowing, isNewWindow: false) {
+        let isLink = action.navigationType == .linkActivated && eyes.sawTap(on: url)
+        // an advertisement that got no window takes the page instead
+        if frame.isMainFrame, !isLink, !isFollowing, action.navigationType == .other || action.navigationType == .linkActivated,
+           Date().timeIntervalSince(lastWindow) < 3, scheme.hasPrefix("http"), !isHome(url), !SiteRules.isSameSite(url, webView.url), !SiteRules.isSignIn(url) {
+            decisionHandler(.cancel)
+            refused(url, "a page")
+            return
+        }
+        switch way(to: url, isTapped: isLink && !isFollowing, isNewWindow: false) {
         case .here:
             if frame.isMainFrame {
                 isFollowing = isLink
@@ -268,9 +327,9 @@ extension SiteController: WKNavigationDelegate {
         case .outside:
             decisionHandler(.cancel)
             leave(to: url)
-        case .ask:
+        case .never:
             decisionHandler(.cancel)
-            ask(about: url)
+            refused(url, "a link")
         }
     }
 
@@ -281,16 +340,27 @@ extension SiteController: WKNavigationDelegate {
         ask(about: url)
     }
 
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        isOnItsWay = true
+        showProgress()
+    }
+
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         isFollowing = false
         trouble.isHidden = true
+        if isGoingHome, let url = webView.url, url.host != nil {
+            isGoingHome = false
+            if !isHome(url) { homes.append(url) }
+            home = url.absoluteString
+            pageChanged()
+        }
         followColor()
         scrollBack()
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         webView.scrollView.refreshControl?.endRefreshing()
-        followColor()
+        arrived()
         keepPlace()
     }
 
@@ -310,19 +380,38 @@ extension SiteController: WKNavigationDelegate {
 extension SiteController: WKUIDelegate {
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
-        guard let url = action.request.url, url.scheme != "about", !url.absoluteString.isEmpty else { return nil }
-        let isTapped = action.navigationType == .linkActivated
-        if !SiteRules.isSameSite(url, start), !isTapped, SiteRules.isSignIn(url), presentedViewController == nil {
-            let window = SignInWindow(configuration: configuration)
-            present(UINavigationController(rootViewController: window), animated: true)
-            return window.web
+        let url = action.request.url
+        if let url, action.navigationType == .linkActivated, eyes.sawTap(on: url), !SiteRules.isSignIn(url) {
+            if way(to: url, isTapped: true, isNewWindow: true) == .here { webView.load(action.request) } else { leave(to: url) }
+            return nil
         }
-        switch SiteRules.way(to: url, from: webView.url, start: start, isTapped: isTapped, isNewWindow: true) {
-        case .here: webView.load(action.request)
-        case .outside: leave(to: url)
-        case .ask: ask(about: url)
+        // a page of its own in a new window: there is only one here
+        if let url, url.host != nil, isHome(url), url != webView.url {
+            webView.load(action.request)
+            return nil
         }
-        return nil
+        lastWindow = Date()
+        let window = QuietWindow(configuration) { [weak self] url, window in self?.decide(url, window) ?? .closed }
+        windows = windows.suffix(2) + [window]
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self, weak window] in
+            self?.windows.removeAll { $0 === window }
+        }
+        return window.web
+    }
+
+    private func decide(_ url: URL, _ window: QuietWindow) -> QuietWindow.Fate {
+        if SiteRules.isSignIn(url), presentedViewController == nil {
+            // its screen keeps it from here on
+            windows.removeAll { $0 === window }
+            present(UINavigationController(rootViewController: SignInWindow(window)), animated: true)
+            return .shown
+        }
+        if url.host != nil, isHome(url), url != web.url {
+            web.load(URLRequest(url: url))
+        } else {
+            refused(url, "a window")
+        }
+        return .closed
     }
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
@@ -356,22 +445,4 @@ extension SiteController: WKUIDelegate {
         fill(alert)
         present(alert, animated: true)
     }
-}
-
-/// Signing in with another account: a window the page itself closes when it is done.
-final class SignInWindow: UIViewController, WKUIDelegate {
-    let web: WKWebView
-
-    init(configuration: WKWebViewConfiguration) {
-        web = WKWebView(frame: .zero, configuration: configuration)
-        super.init(nibName: nil, bundle: nil)
-        web.uiDelegate = self
-        navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .cancel, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
-    }
-
-    required init?(coder: NSCoder) { fatalError() }
-
-    override func loadView() { view = web }
-
-    func webViewDidClose(_ webView: WKWebView) { dismiss(animated: true) }
 }

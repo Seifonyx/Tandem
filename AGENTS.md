@@ -62,8 +62,14 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - `SiteRules.swift` is in both and in ci/tests: addresses, where links go, name and icon from a page.
 - `Place.swift`: page, scroll place and WebKit's own history every 2 seconds into the website's own container
   (`Library/Application Support/TandemWebsite`, with a log.txt), so it opens where it was after iOS closed it.
-- An added website keeps the WebsiteApp it was made with. Adding the same address again and choosing to replace it renews it.
-- Nothing in it is made for one particular site, and it blocks no ads.
+- An added website is a copy of the WebsiteApp of its day; `UpdateManager.renewWebsites` renews it after Tandem was updated,
+  with its address, name and container. Its icon is looked up again.
+- Windows a page opens by itself (`Windows.swift`): the page gets one nobody sees, because one that is refused is tried again
+  at every tap and takes the tap. Only signing in is shown. Nothing it asks for is loaded.
+- `Eyes.swift` runs in every page and frame, in a world of its own: which link a finger tapped (an advertisement's click looks
+  the same to WebKit), and what a player does, for the website's log.txt.
+- A see-through icon gets the site's own colour behind it, or whatever it can be seen on (`SiteRules.backdrop`).
+- Nothing in it is made for one particular site, and advertisements in a page stay.
 
 ## Widgets (WidgetShared, TandemWidget, LiveContainerSwiftUI/Widgets, TweakLoader/TDWidgetFeed.m)
 - iOS only shows widgets of apps it installed itself, so there is one widget, Tandem's, and the person picks the app in it.

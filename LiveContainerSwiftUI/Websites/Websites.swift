@@ -13,6 +13,9 @@ struct Website {
     var url: URL
     var name: String
     var icon: UIImage
+    var color: [Double]?
+    /// Its own, not the letter drawn for a site without one.
+    var hasIcon = false
 }
 
 enum Websites {
@@ -41,9 +44,9 @@ enum Websites {
         for address in icons.prefix(6) {
             guard let (data, answer) = try? await session.data(from: address), (answer as? HTTPURLResponse)?.statusCode == 200,
                   let image = UIImage(data: data), image.size.width * image.scale >= 48 else { continue }
-            return Website(url: url, name: page.name, icon: square(image))
+            return Website(url: url, name: page.name, icon: square(image, site: page.color), color: page.color, hasIcon: true)
         }
-        return Website(url: url, name: page.name, icon: letter(page.name))
+        return Website(url: url, name: page.name, icon: letter(page.name), color: page.color)
     }
 
     /// Turns the unpacked template into this website's app.
@@ -54,12 +57,36 @@ enum Websites {
         info["CFBundleDisplayName"] = site.name
         info["CFBundleName"] = site.name
         info["TDWebsiteAddress"] = site.url.absoluteString
+        if let color = site.color { info["TDWebsiteColor"] = color }
         info["CFBundleIcons"] = ["CFBundlePrimaryIcon": ["CFBundleIconFiles": ["AppIcon60x60"]]]
         try info.write(to: file)
         for scale in [2, 3] {
             guard let png = draw(site.icon, side: CGFloat(60 * scale)).pngData() else { continue }
             try png.write(to: app.appendingPathComponent("AppIcon60x60@\(scale)x.png"))
         }
+    }
+
+    // MARK: renewing
+
+    static func isWebsite(_ app: LCAppModel) -> Bool { app.bundleIdentifier.hasPrefix(SiteRules.bundlePrefix) }
+
+    /// An added website is a copy of the WebsiteApp of its day.
+    static func isOld(_ app: LCAppModel) -> Bool {
+        isWebsite(app) && template != nil && app.version != Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+    }
+
+    /// The website as it was added, under the name it was given. The icon is looked up again.
+    static func added(_ app: LCAppModel) async throws -> Website {
+        let folder = URL(fileURLWithPath: app.appInfo.bundlePath()!)
+        guard let info = NSDictionary(contentsOf: folder.appendingPathComponent("Info.plist")),
+              let url = (info["TDWebsiteAddress"] as? String).flatMap(URL.init(string:)) else { throw "lc.appList.infoPlistCannotReadError".loc }
+        let name = info["CFBundleDisplayName"] as? String ?? url.host ?? ""
+        if var found = try? await look(at: url), found.hasIcon {
+            found.name = name
+            return found
+        }
+        let icon = UIImage(contentsOfFile: folder.appendingPathComponent("AppIcon60x60@3x.png").path)
+        return Website(url: url, name: name, icon: icon ?? letter(name), color: info["TDWebsiteColor"] as? [Double])
     }
 
     // MARK: the icon
@@ -76,10 +103,33 @@ enum Websites {
         render(side) { image.draw(in: $0) }
     }
 
+    /// How bright the parts of a picture are that can be seen. Nil when nothing in it is see-through.
+    private static func logoBrightness(_ image: UIImage) -> Double? {
+        guard let picture = image.cgImage else { return nil }
+        let side = 48
+        var dots = [UInt8](repeating: 0, count: side * side * 4)
+        let isDrawn = dots.withUnsafeMutableBytes { memory -> Bool in
+            guard let context = CGContext(data: memory.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(picture, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        guard isDrawn else { return nil }
+        var light = 0.0, seen = 0.0
+        for dot in stride(from: 0, to: dots.count, by: 4) {
+            // the colours are already multiplied by how solid the dot is
+            light += SiteRules.brightness([Double(dots[dot]), Double(dots[dot + 1]), Double(dots[dot + 2])])
+            seen += Double(dots[dot + 3])
+        }
+        guard seen > 0, seen < Double(side * side * 255) * 0.97 else { return nil }
+        return light / seen
+    }
+
     /// Icons may be see-through or not quite square; an app's icon can't be.
-    private static func square(_ image: UIImage) -> UIImage {
-        render(180) { area in
-            UIColor.white.setFill()
+    private static func square(_ image: UIImage, site: [Double]?) -> UIImage {
+        let behind = logoBrightness(image).map { SiteRules.backdrop(logo: $0, site: site) } ?? [1, 1, 1]
+        return render(180) { area in
+            UIColor(red: behind[0], green: behind[1], blue: behind[2], alpha: 1).setFill()
             UIRectFill(area)
             let scale = min(area.width / image.size.width, area.height / image.size.height)
             let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)

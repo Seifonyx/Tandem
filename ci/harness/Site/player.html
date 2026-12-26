@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Player</title>
+<style>body{margin:0;background:#000;color:#fff;font:18px -apple-system}video{width:100%;height:120px;display:block}button{background:#345;border:0;color:#9cf;font:18px -apple-system;padding:8px;margin:6px}</style></head>
+<body><video id="v" playsinline></video><button id="play">Play</button><button id="full">Full</button><div id="state">player starts</div><div id="shape">not asked</div>
+<script>
+// fed piece by piece, the way streaming players on iPhones do it
+var port, Source = window.ManagedMediaSource || window.MediaSource, last = -1;
+function put(id, text) { document.getElementById(id).textContent = text; }
+addEventListener('message', function (event) { port = event.ports[0]; port.onmessage = function (e) { put('shape', e.data); }; });
+v.onerror = function () { put('state', 'error ' + v.error.code + ' ' + v.error.message); };
+if (!Source) put('state', 'no media source');
+else {
+  var source = new Source(); v.disableRemotePlayback = true; v.src = URL.createObjectURL(source); v.loop = true;
+  source.addEventListener('sourceopen', function () {
+    var buffer = source.addSourceBuffer('video/mp4; codecs="avc1.4d401f"');
+    fetch('film.mp4').then(function (r) { if (!r.ok) throw Error('film ' + r.status); return r.arrayBuffer(); }).then(function (data) {
+      buffer.addEventListener('updateend', function () { if (source.readyState === 'open') source.endOfStream(); put('state', 'player ready'); }, { once: true });
+      buffer.appendBuffer(data);
+    }).catch(function (e) { put('state', 'error ' + e.message); });
+  }, { once: true });
+}
+// a moment after the tap, when the source is known
+play.onclick = function () { setTimeout(function () { v.play().catch(function (e) { put('state', 'refused ' + e.name); }); }, 1500); };
+full.onclick = function () { port.postMessage('full'); last = v.currentTime; };
+var began = 0;
+v.ontimeupdate = function () { if (!v.paused && v.currentTime > 0.3) { began = began || Date.now(); put('state', Date.now() - began > 6000 ? 'still playing' : 'playing'); } };
+</script></body></html>

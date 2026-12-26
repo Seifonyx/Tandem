@@ -13,6 +13,8 @@ struct Place {
     /// WebKit's own record: the pages before this one, and what was typed into forms.
     var session: Data?
     var color: [Double]?
+    /// Where the website's address forwards to, when that is another one.
+    var home: String?
 
     private static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("TandemWebsite", isDirectory: true)
@@ -23,19 +25,20 @@ struct Place {
               let stored = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
               stored["start"] as? String == start.absoluteString, let page = stored["page"] as? String else { return nil }
         return Place(start: start.absoluteString, page: page, scroll: stored["scroll"] as? Double ?? 0,
-                     session: stored["session"] as? Data, color: stored["color"] as? [Double])
+                     session: stored["session"] as? Data, color: stored["color"] as? [Double], home: stored["home"] as? String)
     }
 
     func save() {
         var stored: [String: Any] = ["start": start, "page": page, "scroll": scroll]
         stored["session"] = session
         stored["color"] = color
+        stored["home"] = home
         guard let data = try? PropertyListSerialization.data(fromPropertyList: stored, format: .binary, options: 0) else { return }
         try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         try? data.write(to: Self.file, options: .atomic)
     }
 
-    /// Lines for finding out later what happened, in the same folder. No addresses beyond the site's name.
+    /// Lines for finding out later what happened, in the same folder. Names of sites only, no whole addresses.
     static func log(_ line: String) {
         let file = folder.appendingPathComponent("log.txt")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
