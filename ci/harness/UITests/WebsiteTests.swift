@@ -238,9 +238,16 @@ final class WebsiteTests: XCTestCase {
         waitFor("Buy this")
         try choose(ads: true, [("test extension", "Test extension")], in: folder)
         waitFor("banner blocked")
-        waitFor("hello 1")
+        // which number it says depends on the tests before this one
+        let hello = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'hello'")).firstMatch
+        XCTAssertTrue(hello.waitForExistence(timeout: 20), "the extension didn't answer")
         XCTAssertFalse(app.webViews.staticTexts["Buy this"].exists)
         picture("website with what was turned on")
+        // loaded again once, not over and over: every load counts one more
+        sleep(3)
+        let said = hello.label
+        sleep(6)
+        XCTAssertEqual(hello.label, said)
         try choose(ads: false, [], in: folder)
         waitFor("banner came")
         waitFor("Buy this")
