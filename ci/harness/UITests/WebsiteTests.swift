@@ -212,13 +212,24 @@ final class WebsiteTests: XCTestCase {
         app.buttons["Options"].tap()
     }
 
+    /// How often the test extension was spoken to, as it told this page.
+    private func hello(line: UInt = #line) -> Int {
+        let answer = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'hello '")).firstMatch
+        if !answer.waitForExistence(timeout: 30) {
+            picture("no hello")
+            XCTFail("the extension didn't answer", line: line)
+        }
+        return Int(answer.label.dropFirst(6)) ?? 0
+    }
+
     func testAdsStayOutAndAnExtensionWorks() throws {
         try give("ci/harness/Site/extensions", ads: true, [("test extension", "Test extension")])
         waitFor("banner blocked")
         XCTAssertFalse(app.webViews.staticTexts["Buy this"].exists)
         XCTAssertFalse(app.webViews.staticTexts["Buy those"].exists)
-        // its background part answered the page, and kept a number
-        waitFor("hello 1")
+        // its background part answered the page, and kept a number. The very first start can be slower than the page, which is
+        // then loaded again by itself
+        let first = hello()
         picture("website with the ad blocker")
         pick("Test extension")
         waitFor("popup sees Ads page")
@@ -226,8 +237,8 @@ final class WebsiteTests: XCTestCase {
         app.terminate()
         app.launch()
         waitFor("ads page")
-        // pulled down once, opened twice
-        waitFor("hello 3")
+        // it goes on from the number it kept
+        XCTAssertGreaterThan(hello(), first)
         pick("Load without the ad blocker")
         waitFor("banner came")
         waitFor("Buy this")
@@ -240,16 +251,14 @@ final class WebsiteTests: XCTestCase {
         waitFor("Buy this")
         try choose(ads: true, [("test extension", "Test extension")], in: folder)
         waitFor("banner blocked")
-        // which number it says depends on the tests before this one
-        let hello = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'hello'")).firstMatch
-        XCTAssertTrue(hello.waitForExistence(timeout: 20), "the extension didn't answer")
+        _ = hello()
         XCTAssertFalse(app.webViews.staticTexts["Buy this"].exists)
         picture("website with what was turned on")
         // loaded again once, not over and over: every load counts one more
         sleep(3)
-        let said = hello.label
+        let said = hello()
         sleep(6)
-        XCTAssertEqual(hello.label, said)
+        XCTAssertEqual(hello(), said)
         try choose(ads: false, [], in: folder)
         waitFor("banner came")
         waitFor("Buy this")

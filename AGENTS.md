@@ -89,7 +89,8 @@ apps open at once, each full screen, with switching the apps never notice; and a
   (`AdRules`), so no website waits for it; only after an iOS update a website does that itself, once.
 - iOS makes one rule of all that hide for the same addresses, and past some thousands the rest hides nothing: `ExtensionRules.grouped`.
 - Extensions run in WebKit's `WKWebExtension` (iOS 18.4). A website is one window with one tab to them. Adding one grants what it asks for.
-  The page waits for them, 5 seconds at most: with 1 second a page on a slow Mac spoke to one that wasn't there yet and got no answer.
+  The page waits for them, 3 seconds at most. The first start of one took 7 on a slow Mac, and a page that speaks to it before that
+  gets no answer, so `look` loads such a page once more, unless a finger was on it. The log says `the page didn't wait for them`.
   A service worker never starts in an app, so `ExtensionRules.adapted` turns it into a background page.
   A zip with a name that leads outside its folder is refused (`safeNames`): `extract` would write it there.
 

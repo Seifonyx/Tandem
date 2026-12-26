@@ -12,6 +12,8 @@ final class SiteExtensions {
     private let folder: URL
     private var chosen: ExtensionRules.Chosen
     private var isChanging = false
+    /// They came after the page: it has to be loaded once more to have them.
+    private var isLate = false
     private var host: AnyObject?
     private(set) var isBlocking = false
     /// Shows a page of an extension over the website.
@@ -38,8 +40,8 @@ final class SiteExtensions {
         self.host = host
     }
 
-    /// The page comes once everything is ready. What takes longer than 3 seconds, or 5 with an extension, joins when it is:
-    /// a page that spoke to an extension before that got no answer, so it is worth the wait.
+    /// The page comes once everything is ready, after 3 seconds at most. The very first start of an extension can take longer,
+    /// and a page that spoke to it before that gets no answer: look loads that page again.
     func start(on web: WKWebView, then go: @escaping () -> Void) {
         var isGone = false
         let leave = {
@@ -49,22 +51,30 @@ final class SiteExtensions {
         }
         guard chosen.ads != nil || !chosen.items.isEmpty else { return leave() }
         let began = Date()
-        let longest: TimeInterval = chosen.items.isEmpty ? 3 : 5
+        let longest: TimeInterval = 3
         DispatchQueue.main.asyncAfter(deadline: .now() + longest) { leave() }
         Task { @MainActor in
             async let ads: Void = blockAds(on: web)
             async let extensions: Void = load(on: web)
             _ = await (ads, extensions)
             let took = Date().timeIntervalSince(began)
-            Place.log("extensions: ready after \(String(format: "%.1f", took)) s" + (took > longest ? ", the page didn't wait for them" : ""))
+            isLate = took > longest
+            Place.log("extensions: ready after \(String(format: "%.1f", took)) s" + (isLate ? ", the page didn't wait for them" : ""))
             leave()
         }
     }
 
-    /// Looks whether something was turned on or off in Tandem while the website was open, and loads the page again with it.
-    /// Not while something plays: it would stop.
-    func look(on web: WKWebView, isBusy: Bool, reload: @escaping () -> Void) {
-        guard !isChanging, !isBusy, let now = given(), now != chosen else { return }
+    /// Looks whether something was turned on or off in Tandem while the website was open, or came after the page, and loads the
+    /// page again with it. Not while something plays: it would stop. What was only late never disturbs a page in use.
+    func look(on web: WKWebView, isBusy: Bool, isUsed: Bool, reload: @escaping () -> Void) {
+        guard !isChanging, !isBusy else { return }
+        if isLate, isUsed {
+            isLate = false
+            Place.log("extensions: too late for this page, and it is in use: from the next one on")
+        }
+        let now = given() ?? chosen
+        let isNew = now != chosen
+        guard isNew || isLate else { return }
         isChanging = true
         web.requestMediaPlaybackState { [weak self] state in
             MainActor.assumeIsolated {
@@ -72,6 +82,12 @@ final class SiteExtensions {
                 guard state != .playing else {
                     self.isChanging = false
                     return
+                }
+                self.isLate = false
+                guard isNew else {
+                    self.isChanging = false
+                    Place.log("extensions: the page is loaded again with them")
+                    return reload()
                 }
                 self.chosen = now
                 Task { @MainActor in

@@ -9,6 +9,14 @@ import WebKit
 /// Holds the page. A player that fills the screen takes the whole web view to a window of WebKit's own, and leaves something
 /// in its place. Constraints on the web view don't survive that: turned on its side it was gone, and back it kept the old size.
 private final class PageHolder: UIView {
+    /// A finger was on the page since it was opened.
+    private(set) var isUsed = false
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        if event?.type == .touches { isUsed = true }
+        return super.hitTest(point, with: event)
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         subviews.forEach { $0.frame = bounds }
@@ -290,11 +298,11 @@ final class SiteController: UIViewController {
         }
     }
 
-    /// Something was turned on or off for this website in Tandem.
+    /// Something was turned on or off for this website in Tandem, or an extension was slower than the page.
     private func lookForChanges() {
-        extensions.look(on: web, isBusy: presentedViewController != nil || isOnItsWay || cover != nil) { [weak self] in
+        extensions.look(on: web, isBusy: presentedViewController != nil || isOnItsWay || cover != nil, isUsed: holder.isUsed) { [weak self] in
             guard let self, self.web.url != nil else { return }
-            self.startScrolling(to: Double(max(0, self.web.scrollView.contentOffset.y)))
+            self.startScrolling(to: self.scrollTo ?? Double(max(0, self.web.scrollView.contentOffset.y)))
             self.web.reload()
         }
     }

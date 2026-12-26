@@ -6,6 +6,7 @@ The top heading is the version the next build ships as (ci/version.sh). One line
 - Websites: smoother scrolling on iPhones with a 120 Hz screen.
 - Websites: opening one again shows it as you left it at once, while the page loads behind that.
 - Websites: an extension or the ad blocker you turn on or off reaches a website that is open too. Before, it never came.
+- Websites: an extension that starts slowly no longer misses the first page.
 - Switching: grab the handle while the last switch is still moving and it goes on from there. It jumped.
 - Switching: the screen's full 120 Hz while apps move, and no gap at the edge after a fast flick.
 - Switching: with one app open, a tap on the handle goes straight home, and another tap goes back. Pull and hold still shows its card.
