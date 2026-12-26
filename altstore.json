@@ -17,6 +17,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "4.0.5",
+          "buildVersion": "4.0.5",
+          "date": "2026-12-26T10:32:55Z",
+          "localizedDescription": "• Websites: advertisements that open windows no longer ask you anything, and no longer take the tap you made.\n• Websites: only a link you really tapped opens Safari.\n• Websites: a white logo on nothing got a white icon. It now gets the site's own dark background.\n• Websites: players start when you tap play, also when the player comes from another site.\n• Websites: a full screen video stays when you turn the phone on its side. It went black.\n• Websites: no white flash while a dark site opens, and no loading bar while only a part of the page loads.\n• Websites you added get what is new by themselves, and keep their place and sign-ins.\n\nBuild 932",
+          "downloadURL": "https://github.com/Seifonyx/Tandem/releases/download/v4.0.5/Tandem.ipa",
+          "size": 3659787,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "4.0.4",
           "buildVersion": "4.0.4",
           "date": "2026-12-25T22:07:57Z",
@@ -74,7 +83,6 @@
         ],
         "privacy": {
           "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
-          "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
           "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
           "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
           "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
@@ -104,7 +112,8 @@
           "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
           "NSSiriUsageDescription": "The guest app is requesting for this permission.",
           "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
-          "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
+          "NSUserTrackingUsageDescription": "The guest app is requesting for this permission.",
+          "NSAlarmKitUsageDescription": "The guest app is requesting for this permission."
         }
       }
     }
