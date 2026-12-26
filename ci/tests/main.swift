@@ -81,7 +81,6 @@ check("last alive before the return", StageEnd.wasAway(isAway: false, returned: 
 check("ended long after the return", !StageEnd.wasAway(isAway: false, returned: noon - 60, lastAlive: noon - 2, now: noon)
     && !StageEnd.wasAway(isAway: false, returned: nil, lastAlive: noon - 2, now: noon))
 
-// the clock and battery
 // an app that starts, and one that starts again
 check("its card goes when the app is there, not before it fills the screen",
       StageStart.isOver(waited: 0.4, hasDrawn: true) && !StageStart.isOver(waited: 0.1, hasDrawn: true))
@@ -94,6 +93,7 @@ check("after Tandem ended: at once, unless it was there a moment ago",
       StageStart.wait(ended: nil, lastAlive: noon - 30, now: noon) == 0 && StageStart.wait(ended: nil, lastAlive: noon - 1, now: noon) == 0.5
           && StageStart.wait(ended: nil, lastAlive: nil, now: noon) == 0.5)
 
+// the clock and battery
 check("light and dark as the app asks", StageBar(1).isLight == true && StageBar(3).isLight == false && !StageBar(1).isHidden)
 check("hidden only when it surely asks for it", StageBar(3 + 16).isHidden && !StageBar(16).isHidden && StageBar(0) == StageBar(16))
 
