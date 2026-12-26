@@ -17,6 +17,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "4.0.7",
+          "buildVersion": "4.0.7",
+          "date": "2026-12-26T21:29:58Z",
+          "localizedDescription": "• Websites: smoother scrolling on iPhones with a 120 Hz screen.\n• Websites: opening one again shows it as you left it at once, while the page loads behind that.\n• Websites: an extension or the ad blocker you turn on or off reaches a website that is open too. Before, it never came.\n• Websites: an extension that starts slowly no longer misses the first page.\n• Switching: grab the handle while the last switch is still moving and it goes on from there. It jumped.\n• Switching: the screen's full 120 Hz while apps move, and no gap at the edge after a fast flick.\n• Switching: with one app open, a tap on the handle goes straight home, and another tap goes back. Pull and hold still shows its card.\n• Opening an app shows its icon and name until the app is there, instead of an empty screen. The first one you open now moves in like the others.\n• An app that iOS closed is back sooner: it opens at once and shows as soon as it is ready.\n• Coming back to Tandem and updates in the background no longer hold up a switch.\n• Apps behind the one you use do less, which saves battery.\n• Websites: nothing waits for the disk any more while you scroll, and messages at the bottom slide in and out.\n• Home Screen: Settings opens by itself for the last step.\n\nBuild 947",
+          "downloadURL": "https://github.com/Seifonyx/Tandem/releases/download/v4.0.7/Tandem.ipa",
+          "size": 3860249,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "4.0.6",
           "buildVersion": "4.0.6",
           "date": "2026-12-26T13:16:16Z",
