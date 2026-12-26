@@ -1,2 +1,3 @@
 [{"trigger":{"url-filter":"banner\\.js"},"action":{"type":"block"}},
-{"trigger":{"url-filter":".*"},"action":{"type":"css-display-none","selector":".ad"}}]
+{"trigger":{"url-filter":".*"},"action":{"type":"css-display-none","selector":".ad"}},
+{"trigger":{"url-filter":"^https?://"},"action":{"type":"css-display-none","selector":".own-ad"}}]

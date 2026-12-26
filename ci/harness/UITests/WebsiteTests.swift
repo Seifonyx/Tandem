@@ -205,6 +205,7 @@ final class WebsiteTests: XCTestCase {
         try give("ci/harness/Site/extensions", ads: true, [("test extension", "Test extension")])
         waitFor("banner blocked")
         XCTAssertFalse(app.webViews.staticTexts["Buy this"].exists)
+        XCTAssertFalse(app.webViews.staticTexts["Buy those"].exists)
         // its background part answered the page, and kept a number
         waitFor("hello 1")
         picture("website with the ad blocker")
@@ -221,16 +222,28 @@ final class WebsiteTests: XCTestCase {
         waitFor("Buy this")
     }
 
+    /// The real list takes a while the first time; on a phone Tandem has done that before.
+    private func openWithTheListReady() {
+        sleep(20)
+        app.terminate()
+        app.launch()
+        waitFor("ads page")
+        sleep(2)
+    }
+
+    func testTheRealListHidesAds() throws {
+        try give("build/extensions", ads: true, [])
+        openWithTheListReady()
+        picture("website with the real list")
+        XCTAssertFalse(app.webViews.staticTexts["Buy that"].exists)
+    }
+
     func testTheSuggestedExtensionsWork() throws {
         try give("build/extensions", ads: true, [("github:darkreader/darkreader", "Dark Reader"), ("github:uBlockOrigin/uBOL-home", "uBlock Origin Lite")])
         waitFor("dark yes")
-        // the real list is made ready here first, which Tandem does on a phone; the next load has it
-        for _ in 0..<6 where app.webViews.staticTexts["Buy that"].exists {
-            pullDown()
-            sleep(5)
-        }
-        XCTAssertFalse(app.webViews.staticTexts["Buy that"].exists)
+        openWithTheListReady()
         waitFor("dark yes")
+        XCTAssertFalse(app.webViews.staticTexts["Buy that"].exists)
         picture("website made dark")
         pick("uBlock Origin Lite")
         sleep(4)
