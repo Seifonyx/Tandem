@@ -66,7 +66,8 @@ final class SiteExtensions {
             // iOS was updated since Tandem made it. It takes a few seconds, once.
             how = "made here"
             let file = folder.appendingPathComponent(ExtensionRules.ads)
-            guard let text = await Task.detached(operation: { try? String(contentsOf: file, encoding: .utf8) }).value else {
+            let found = await Task.detached { (try? Data(contentsOf: file)).flatMap(ExtensionRules.grouped).map { String(decoding: $0, as: UTF8.self) } }.value
+            guard let text = found else {
                 return Place.log("ad blocker: its list is missing")
             }
             let made: (WKContentRuleList?, String) = await withCheckedContinuation { done in

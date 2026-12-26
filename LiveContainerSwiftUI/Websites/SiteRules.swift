@@ -218,6 +218,42 @@ enum ExtensionRules {
         return try? JSONSerialization.data(withJSONObject: json, options: [.sortedKeys])
     }
 
+    /// EasyList hides 15,000 things on every page, each with a rule of its own for the same addresses. iOS makes one rule of
+    /// those, and with that many in it the later ones hid nothing (seen on the simulator, 26 December 2026). Here they are put into
+    /// groups, each for the same addresses said in another way, so that iOS leaves them apart. The order stays: exceptions count
+    /// for what is before them. Unusual ones go in small groups, because iOS drops a whole group for one it can't read.
+    static func grouped(_ list: Data) -> Data? {
+        guard let rules = try? JSONSerialization.jsonObject(with: list) as? [[String: Any]] else { return nil }
+        let everywhere = "^https?://"
+        let signs = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.#").inverted
+        let ways = ["^h", "^ht", "^htt", "^http", "^https?", "^https?:", "^https?:/"] + (1...5).map { everywhere + String(repeating: ".", count: $0) }
+        var made: [[String: Any]] = [], usual: [String] = [], unusual: [String] = [], way = 0
+        func write(_ selectors: [String], in size: Int) {
+            for start in stride(from: 0, to: selectors.count, by: size) {
+                let group = selectors[start..<min(start + size, selectors.count)].joined(separator: ",")
+                made.append(["trigger": ["url-filter": ways[way % ways.count]], "action": ["type": "css-display-none", "selector": group]])
+                way += 1
+            }
+        }
+        func flush() {
+            write(usual, in: 2000)
+            write(unusual, in: 100)
+            usual = []
+            unusual = []
+        }
+        for rule in rules {
+            if let trigger = rule["trigger"] as? [String: Any], trigger.count == 1, trigger["url-filter"] as? String == everywhere,
+               let action = rule["action"] as? [String: Any], action["type"] as? String == "css-display-none", let selector = action["selector"] as? String {
+                if selector.rangeOfCharacter(from: signs) == nil { usual.append(selector) } else { unusual.append(selector) }
+            } else {
+                flush()
+                made.append(rule)
+            }
+        }
+        flush()
+        return try? JSONSerialization.data(withJSONObject: made)
+    }
+
     /// A name for an extension's folder.
     static func folder(_ id: String) -> String {
         String(id.lowercased().unicodeScalars.map { ("a"..."z").contains($0) || ("0"..."9").contains($0) ? Character($0) : "-" }.prefix(80))

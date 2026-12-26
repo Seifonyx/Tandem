@@ -352,6 +352,14 @@ let worker = background(Data(#"{"manifest_version":3,"background":{"service_work
 check("a service worker becomes a page", worker?["scripts"] as? [String] == ["w.js"] && worker?["service_worker"] == nil && worker?["type"] as? String == "module")
 check("one that is right stays", background(Data(#"{"background":{"scripts":["a"],"persistent":false}}"#.utf8)) == nil && background(Data("{}".utf8)) == nil)
 check("a folder's name", ExtensionRules.folder("github:uBlockOrigin/uBOL-home") == "github-ublockorigin-ubol-home" && ExtensionRules.folder("../é") == "----")
+func hide(_ what: String, _ filter: String = "^https?://") -> [String: Any] { ["trigger": ["url-filter": filter], "action": ["type": "css-display-none", "selector": what]] }
+var long: [[String: Any]] = (0..<4500).map { hide(".ad\($0)") }
+long += [hide("a[href^=\"//x\"]"), ["trigger": ["url-filter": "good"], "action": ["type": "ignore-previous-rules"]], hide("#late"), hide(".x", "shop")]
+let groups = (try? JSONSerialization.data(withJSONObject: long)).flatMap(ExtensionRules.grouped).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] } ?? []
+let said = groups.map { ($0["action"] as? [String: String])?["selector"] ?? "-" }
+let filters = groups.map { ($0["trigger"] as? [String: String])?["url-filter"] ?? "" }
+check("the rules that hide are put into groups, in their order", said.map { $0.split(separator: ",").count } == [2000, 2000, 500, 1, 1, 1, 1] && said[4...] == ["-", "#late", ".x"])
+check("each group has its own way to say everywhere", Set(filters).count == groups.count && filters.allSatisfy { !$0.hasPrefix("^") || "https://t.co/".range(of: $0, options: .regularExpression) != nil })
 check("an error page is no list of ads", !ExtensionRules.isAdList(Data("<html>".utf8)) && !ExtensionRules.isAdList(Data("[]".utf8)))
 
 // icons on the Home Screen

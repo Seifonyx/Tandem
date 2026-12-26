@@ -76,6 +76,7 @@ apps open at once, each full screen, with switching the apps never notice; and a
   into its app, `TandemExtensions/` (`set.json` says what). `WebsiteApp/Extensions.swift` reads it. An open website gets it once closed.
 - The ad blocker is EasyList as Adblock Plus makes it for iOS, renewed every 4 days. Tandem turns it into iOS's own form
   (`AdRules`), so no website waits for it; only after an iOS update a website does that itself, once.
+- iOS makes one rule of all that hide for the same addresses, and past some thousands the rest hides nothing: `ExtensionRules.grouped`.
 - Extensions run in WebKit's `WKWebExtension` (iOS 18.4). A website is one window with one tab to them. Adding one grants what it asks for.
   A service worker never starts in an app, so `ExtensionRules.adapted` turns it into a background page.
   A zip with a name that leads outside its folder is refused (`safeNames`): `extract` would write it there.

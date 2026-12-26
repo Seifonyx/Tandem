@@ -194,7 +194,8 @@ final class WebExtensions: ObservableObject {
             if days >= 4 || adsVersion?.hasSuffix(Self.system) != true {
                 let data = try await download(ExtensionRules.adList)
                 guard await Task.detached(operation: { ExtensionRules.isAdList(data) }).value else { throw "td.ext.notOne".loc }
-                let took = try await makeAdRules(data)
+                guard let grouped = await Task.detached(operation: { ExtensionRules.grouped(data) }).value else { throw "td.ext.notOne".loc }
+                let took = try await makeAdRules(grouped)
                 let now = "\(Int(Date().timeIntervalSince1970 / 86400)) \(Self.system)"
                 UserDefaults.standard.set(now, forKey: Self.adsKey)
                 adsVersion = now

@@ -158,13 +158,11 @@ if [ "$passed" -gt 0 ] && [ "$wrong" = 0 ] && grep -q "TEST EXECUTE SUCCEEDED" "
 say "switching on a simulator checks: $passed of $((passed + wrong)) right -- $verdict"
 grep -E "^Test Case .* (passed|failed)" "$RES/uitest-log.txt" | sed -E "s/^Test Case '-\[[A-Za-z]+\.?[A-Za-z]* ([A-Za-z0-9_]+)\]' /  \1 /" >> "$RES/summary.txt"
 grep -E "error: " "$RES/uitest-log.txt" | awk '!seen[$0]++' | cut -c1-400 | head -30 >> "$RES/summary.txt"
-# what the website app wrote down itself, and what WebKit says about extensions
+# what the website app wrote down itself
 cp "$(xcrun simctl get_app_container "$SIM" io.github.seifonyx.tandem.site data)/Library/Application Support/TandemWebsite/log.txt" "$RES/website-log.txt" 2>/dev/null
-limit 60 xcrun simctl spawn "$SIM" log show --last 12m --style compact --predicate 'subsystem == "com.apple.WebKit" AND category == "Extensions"' > "$RES/webkit-extensions.txt" 2>&1
 if [ $verdict != PASS ]; then
     tail -25 "$RES/uitest-log.txt"
     echo "--- the website app's log"; grep -E "extension|ad blocker" "$RES/website-log.txt" | cut -c1-900 | tail -40
-    echo "--- WebKit about extensions"; cut -c1-400 "$RES/webkit-extensions.txt" | grep -v "^Filtering" | tail -50
 fi
 # the pictures the tests took
 limit 60 xcrun xcresulttool export attachments --path "$RES/tests.xcresult" --output-path "$OUT/shots" >/dev/null 2>&1
