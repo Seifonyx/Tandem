@@ -157,7 +157,7 @@ final class WebExtensions: ObservableObject {
         let file = root.appendingPathComponent("manifest.json")
         let text = try Data(contentsOf: file)
         guard let manifest = ExtensionRules.manifest(text) else { throw "td.ext.notOne".loc }
-        if let changed = ExtensionRules.restful(text) { try changed.write(to: file) }
+        if let changed = ExtensionRules.adapted(text) { try changed.write(to: file) }
         let messages = manifest.language.flatMap { try? Data(contentsOf: root.appendingPathComponent("_locales/\($0)/messages.json")) }
         let name = ExtensionRules.name(manifest.name, messages: messages)
         if #available(iOS 18.4, *) {

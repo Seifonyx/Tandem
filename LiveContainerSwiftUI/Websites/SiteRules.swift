@@ -200,6 +200,24 @@ enum ExtensionRules {
     /// The list as it was downloaded is ads.json, and the folder adRules has it the way iOS reads it.
     static let place = "TandemExtensions", chosen = "set.json", ads = "ads.json", adRules = "AdRules", adName = "ads"
 
+    /// An extension's manifest.json, with its background part as a page that rests: the only kind that runs in an app. One made as
+    /// a service worker is never started there (seen on the simulator, 26 December 2026), and iOS refuses one that never rests.
+    /// Nil when nothing has to change.
+    static func adapted(_ manifest: Data) -> Data? {
+        guard var json = try? JSONSerialization.jsonObject(with: manifest) as? [String: Any],
+              var background = json["background"] as? [String: Any] else { return nil }
+        if let worker = background["service_worker"] as? String {
+            if background["scripts"] == nil, background["page"] == nil { background["scripts"] = [worker] }
+            background["service_worker"] = nil
+            background["preferred_environment"] = nil
+        } else if background["persistent"] as? Bool == false {
+            return nil
+        }
+        background["persistent"] = false
+        json["background"] = background
+        return try? JSONSerialization.data(withJSONObject: json, options: [.sortedKeys])
+    }
+
     /// A name for an extension's folder.
     static func folder(_ id: String) -> String {
         String(id.lowercased().unicodeScalars.map { ("a"..."z").contains($0) || ("0"..."9").contains($0) ? Character($0) : "-" }.prefix(80))

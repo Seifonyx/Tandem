@@ -135,6 +135,8 @@ final class ExtensionHost: NSObject, WKWebExtensionControllerDelegate, WKWebExte
         for item in items {
             do {
                 let place = folder.appendingPathComponent(ExtensionRules.folder(item.id), isDirectory: true)
+                let manifest = place.appendingPathComponent("manifest.json")
+                if let changed = (try? Data(contentsOf: manifest)).flatMap(ExtensionRules.adapted) { try changed.write(to: manifest) }
                 let found = try await WKWebExtension(resourceBaseURL: place)
                 let context = WKWebExtensionContext(for: found)
                 // the same each time, so that it finds its settings again

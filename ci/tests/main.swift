@@ -344,8 +344,13 @@ let told = ExtensionRules.manifest(about)
 check("what an extension says of itself", told == .init(name: "__MSG_extName__", version: "1.2", language: "en") && ExtensionRules.manifest(Data(#"{"manifest_version":3,"name":"a","version":"1","theme":{}}"#.utf8)) == nil)
 check("its name in words", ExtensionRules.name("__MSG_extName__", messages: Data(#"{"extname":{"message":"Tool"}}"#.utf8)) == "Tool" && ExtensionRules.name("Plain", messages: nil) == "Plain"
     && ExtensionRules.name("__MSG_a__", messages: nil) == "a")
-let rested = ExtensionRules.restful(about).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["background"] as? [String: Any]
-check("an older one may rest", rested?["persistent"] as? Bool == false && rested?["scripts"] != nil && ExtensionRules.restful(Data(#"{"manifest_version":3,"background":{}}"#.utf8)) == nil)
+func background(_ manifest: Data) -> [String: Any]? {
+    ExtensionRules.adapted(manifest).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["background"] as? [String: Any]
+}
+check("an older one may rest", background(about)?["persistent"] as? Bool == false && background(about)?["scripts"] as? [String] == ["b.js"])
+let worker = background(Data(#"{"manifest_version":3,"background":{"service_worker":"w.js","type":"module"}}"#.utf8))
+check("a service worker becomes a page", worker?["scripts"] as? [String] == ["w.js"] && worker?["service_worker"] == nil && worker?["type"] as? String == "module")
+check("one that is right stays", background(Data(#"{"background":{"scripts":["a"],"persistent":false}}"#.utf8)) == nil && background(Data("{}".utf8)) == nil)
 check("a folder's name", ExtensionRules.folder("github:uBlockOrigin/uBOL-home") == "github-ublockorigin-ubol-home" && ExtensionRules.folder("../é") == "----")
 check("an error page is no list of ads", !ExtensionRules.isAdList(Data("<html>".utf8)) && !ExtensionRules.isAdList(Data("[]".utf8)))
 

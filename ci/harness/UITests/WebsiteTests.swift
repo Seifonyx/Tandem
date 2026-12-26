@@ -215,7 +215,13 @@ final class WebsiteTests: XCTestCase {
     func testTheSuggestedExtensionsWork() throws {
         try give("build/extensions", ads: true, [("github:darkreader/darkreader", "Dark Reader"), ("github:uBlockOrigin/uBOL-home", "uBlock Origin Lite")])
         waitFor("dark yes")
+        // the real list is made ready here first, which Tandem does on a phone; the next load has it
+        for _ in 0..<6 where app.webViews.staticTexts["Buy that"].exists {
+            pullDown()
+            sleep(5)
+        }
         XCTAssertFalse(app.webViews.staticTexts["Buy that"].exists)
+        waitFor("dark yes")
         picture("website made dark")
         options()
         XCTAssertTrue(app.buttons["Dark Reader"].waitForExistence(timeout: 5))

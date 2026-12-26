@@ -125,16 +125,6 @@ extension ExtensionRules {
         return texts.first { $0.key.lowercased() == key }.flatMap { ($0.value as? [String: Any])?["message"] as? String } ?? String(key)
     }
 
-    /// iOS refuses an extension whose background part never rests. Older ones for Firefox are written that way, and most of
-    /// them work when it does rest. Nil when nothing has to change.
-    static func restful(_ data: Data) -> Data? {
-        guard var json = try? JSONSerialization.jsonObject(with: data) as? [String: Any], json["manifest_version"] as? Int == 2,
-              var background = json["background"] as? [String: Any], background["persistent"] as? Bool != false else { return nil }
-        background["persistent"] = false
-        json["background"] = background
-        return try? JSONSerialization.data(withJSONObject: json, options: [.sortedKeys])
-    }
-
     // MARK: advertisements
 
     /// EasyList, in the form iOS takes, made by Adblock Plus.
