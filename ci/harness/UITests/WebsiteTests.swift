@@ -25,7 +25,9 @@ final class WebsiteTests: XCTestCase {
     private var scrolled: Int { Int(text("at ").dropFirst(3)) ?? -1 }
 
     private func waitFor(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(app.webViews.staticTexts[label].waitForExistence(timeout: 20), "no \(label)", file: file, line: line)
+        if app.webViews.staticTexts[label].waitForExistence(timeout: 20) { return }
+        picture("no \(label)")
+        XCTFail("no \(label), only \(app.webViews.staticTexts.allElementsBoundByIndex.prefix(20).map(\.label))", file: file, line: line)
     }
 
     private func picture(_ name: String) {
@@ -175,7 +177,8 @@ final class WebsiteTests: XCTestCase {
         if ads { set["ads"] = "1" }
         try JSONSerialization.data(withJSONObject: set).write(to: to.appendingPathComponent("set.json"))
         app.launchEnvironment["TDWebsiteExtensions"] = to.path
-        open("http://localhost:8765/ads.html?t=\(UUID().uuidString)")
+        // the real list blocks a page that is called ads.html
+        open("http://localhost:8765/reading.html?t=\(UUID().uuidString)")
         waitFor("ads page")
     }
 

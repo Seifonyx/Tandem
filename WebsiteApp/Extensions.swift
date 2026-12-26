@@ -157,6 +157,10 @@ final class ExtensionHost: NSObject, WKWebExtensionControllerDelegate, WKWebExte
         controller.didOpenTab(self)
         controller.didActivateTab(self, previousActiveTab: nil)
         controller.didFocusWindow(self)
+        // ready before the page is: a page that spoke to it earlier could go without an answer
+        for context in loaded {
+            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in context.loadBackgroundContent { _ in done.resume() } }
+        }
     }
 
     /// For the log, once for each start: whether they reach the page, and what iOS had against them.
