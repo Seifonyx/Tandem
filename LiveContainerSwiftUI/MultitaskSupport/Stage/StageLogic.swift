@@ -136,6 +136,28 @@ enum StageEnd: Equatable {
     }
 }
 
+/// An app that is starting.
+enum StageStart {
+    /// Whether its card can go. Not before it has grown to the whole screen, and never waiting for good.
+    /// - hasDrawn: what the app itself says. Nil while it hasn't said anything.
+    static func isOver(waited: TimeInterval, hasDrawn: Bool?) -> Bool {
+        switch hasDrawn {
+        case true?: return waited >= 0.35
+        case false?: return waited >= 6
+        case nil: return waited >= 3
+        }
+    }
+
+    /// How long to wait before an app is opened again: its last process has to let go of its files first.
+    /// - ended: when that process ended. Nil when Tandem itself ended with it.
+    static func wait(ended: Date?, lastAlive: Date?, now: Date) -> TimeInterval {
+        if let ended { return min(0.5, max(0, 0.5 - now.timeIntervalSince(ended))) }
+        // it says every 3 seconds that it is there
+        if let lastAlive, now.timeIntervalSince(lastAlive) > 4 { return 0 }
+        return 0.5
+    }
+}
+
 /// The pull from the handle. Distances and speeds are positive away from the handle's edge, into the screen.
 enum StagePull {
     /// Whether letting go here switches. A quick flick is enough; pulling back towards the edge always cancels.

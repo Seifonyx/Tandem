@@ -82,6 +82,18 @@ check("ended long after the return", !StageEnd.wasAway(isAway: false, returned: 
     && !StageEnd.wasAway(isAway: false, returned: nil, lastAlive: noon - 2, now: noon))
 
 // the clock and battery
+// an app that starts, and one that starts again
+check("its card goes when the app is there, not before it fills the screen",
+      StageStart.isOver(waited: 0.4, hasDrawn: true) && !StageStart.isOver(waited: 0.1, hasDrawn: true))
+check("a slow app keeps its card, but not for good",
+      !StageStart.isOver(waited: 4, hasDrawn: false) && StageStart.isOver(waited: 6, hasDrawn: false))
+check("so does one that says nothing", !StageStart.isOver(waited: 2, hasDrawn: nil) && StageStart.isOver(waited: 3, hasDrawn: nil))
+check("one that ended long ago opens at once", StageStart.wait(ended: noon - 60, lastAlive: noon - 61, now: noon) == 0)
+check("one that just ended waits the rest of half a second", abs(StageStart.wait(ended: noon - 0.2, lastAlive: nil, now: noon) - 0.3) < 0.001)
+check("after Tandem ended: at once, unless it was there a moment ago",
+      StageStart.wait(ended: nil, lastAlive: noon - 30, now: noon) == 0 && StageStart.wait(ended: nil, lastAlive: noon - 1, now: noon) == 0.5
+          && StageStart.wait(ended: nil, lastAlive: nil, now: noon) == 0.5)
+
 check("light and dark as the app asks", StageBar(1).isLight == true && StageBar(3).isLight == false && !StageBar(1).isHidden)
 check("hidden only when it surely asks for it", StageBar(3 + 16).isHidden && !StageBar(16).isHidden && StageBar(0) == StageBar(16))
 

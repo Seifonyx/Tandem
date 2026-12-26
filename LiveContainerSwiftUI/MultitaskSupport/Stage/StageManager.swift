@@ -38,6 +38,8 @@ import UIKit
         var controller: DecoratedAppSceneViewController?
         var sleeper: StageSleeper?
         var opened = Date()
+        /// When its process ended. Nil for one that was open when Tandem itself ended.
+        var ended: Date?
         /// Tandem opened it again by itself.
         var isReopened = false
         var view: UIView { controller?.view ?? sleeper! }
@@ -84,6 +86,8 @@ import UIKit
     private let refresh = StageRefresh()
 
     private var opening: Set<String> = []
+    /// Over an app that is starting, until it has drawn itself.
+    private var covers: [String: StageSleeper] = [:]
     private var isAway = false
     private var returned: Date?
     /// Opened again at the start and not yet proven to stay open: not on screen again if Tandem ends before it is.
@@ -97,6 +101,8 @@ import UIKit
 
     @objc public func add(_ controller: DecoratedAppSceneViewController, name: String, uuid: String) {
         attachIfNeeded()
+        // what it left behind last time isn't about this start
+        controller.appSceneVC?.startedAnew()
         let info = AppInfoProvider.shared.findAppInfo(appName: name, dataUUID: uuid)
         var app = App(uuid: uuid, bundle: controller.appSceneVC?.bundleId ?? "", name: info?.displayName() ?? name, info: info, controller: controller)
         if opening.remove(uuid) != nil, let sleeper = apps[uuid]?.sleeper {
@@ -114,6 +120,7 @@ import UIKit
         // it fills the screen from the start, whatever size it was made at
         app.view.bounds = CGRect(origin: .zero, size: host.bounds.size)
         app.view.center = CGPoint(x: host.bounds.midX, y: host.bounds.midY)
+        cover(app, with: makeSleeper(uuid: uuid, name: app.name, info: info))
         appear(app)
     }
 
@@ -147,6 +154,7 @@ import UIKit
             return
         }
         NotificationCenter.default.post(name: Notification.Name("TDAppEnded"), object: nil)
+        covers[uuid] = nil
         let wasOnScreen = order.current == uuid
         let end = howItEnded(app, onScreen: wasOnScreen)
         if order.floating == uuid {
@@ -220,6 +228,8 @@ import UIKit
         overlay.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(overlayPanned(_:))))
         overlay.onLayout = { [weak self] size in self?.sizeChanged(to: size) }
         window.addSubview(overlay)
+        // its first layout is no change: it would cut the first app's movement short
+        laidOutSize = window.bounds.size
 
         let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePulled(_:)))
         pan.maximumNumberOfTouches = 1
@@ -271,11 +281,15 @@ import UIKit
             if isLatest { self?.animator = nil }
             completion()
             // unless the completion moved something on
-            guard let self, isLatest, self.animator == nil, self.phase == .settling else { return }
-            self.settle()
+            guard let self, isLatest, self.animator == nil else { return }
+            if self.phase == .settling { self.settle() } else if self.phase == .switcher { self.stopRefresh() }
         }
         self.animator = animator
         animator.startAnimation()
+    }
+
+    private func stopRefresh() {
+        if let report = refresh.stop() { log(report) }
     }
 
     /// Jumps to the end of whatever is moving, so a new pull never waits for the last one.
@@ -318,13 +332,14 @@ import UIKit
     /// The state between switches: the current app fills the screen, the others are hidden and keep running.
     private func settle() {
         phase = .resting
-        refresh.stop()
+        stopRefresh()
         for (uuid, app) in apps {
             let view = app.view
             view.transform = .identity
             view.alpha = 1
             view.isHidden = uuid != order.current
             view.layer.cornerRadius = 0
+            app.controller?.appSceneVC?.setHidden(uuid != order.current)
         }
         if let current = order.current, let app = apps[current] {
             host.bringSubviewToFront(app.view)
@@ -470,6 +485,13 @@ import UIKit
         pullTarget = nil
     }
 
+    /// The whole pull, without a finger.
+    private func jump(to target: StagePlace) {
+        beginPull(to: target)
+        endPull()
+        finishPull(to: target, switches: true, distance: 0, velocity: 0, width: host.bounds.width)
+    }
+
     // MARK: - Moving the handle
 
     private var savedHandlePosition: StageHandlePosition {
@@ -514,7 +536,9 @@ import UIKit
         takeOver {
             finishAnimations()
             switch phase {
-            case .resting: enterSwitcher()
+            case .resting:
+                // with one app open there is only one place to go. Pulling and holding still shows its card
+                if order.reachable.count == 1, let target = order.pullTarget { jump(to: target) } else { enterSwitcher() }
             case .switcher: leaveSwitcher(to: order.place)
             default: break
             }
@@ -614,6 +638,7 @@ import UIKit
         case .began:
             takeOver { finishAnimations() }
             guard phase == .switcher else { return }
+            refresh.start()
             scrollStart = scroll
             liftedCard = nil
             if abs(velocity.y) > abs(velocity.x) {
@@ -656,6 +681,7 @@ import UIKit
             guard let self else { return }
             self.liftedCard = nil
             app.view.isHidden = true
+            self.covers[app.uuid] = nil
             self.order.close(app.uuid)
             self.removeCard(app.uuid)
             self.apps[app.uuid] = nil
@@ -764,6 +790,7 @@ import UIKit
         var app = app
         app.controller = nil
         app.sleeper = sleeper
+        app.ended = Date()
         apps[app.uuid] = app
         labels[app.uuid]?.withdrawSmallWindow()
         if phase == .resting { settle() }
@@ -789,9 +816,10 @@ import UIKit
         opening.insert(app.uuid)
         app.sleeper?.isOpening = true
         log("opening \(app.name) again")
+        // the old process still holds the app's data for a moment
+        let wait = StageStart.wait(ended: app.ended, lastAlive: reopening.lastSeen(app.uuid)?.alive, now: Date())
         Task { [weak self] in
-            // the old process still holds the app's data for a moment
-            try? await Task.sleep(nanoseconds: 500_000_000)
+            if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
             var isOpen = await reopening.open(app.bundle, app.uuid)
             if isOpen { try? await Task.sleep(nanoseconds: 10_000_000_000) }
             guard let self, self.opening.contains(app.uuid) else { return }
@@ -819,21 +847,40 @@ import UIKit
         sleeper.alpha = 1
         sleeper.isHidden = false
         sleeper.layer.cornerRadius = 0
-        sleeper.isUserInteractionEnabled = false
-        sleeper.isOpening = true
-        sleeper.frame = view.bounds
-        view.addSubview(sleeper)
-        UIView.animate(withDuration: 0.3, delay: 1.2, options: .allowUserInteraction) {
-            sleeper.alpha = 0
-        } completion: { _ in
-            sleeper.removeFromSuperview()
-        }
+        cover(app, with: sleeper)
         log("\(app.name) is open again, \(apps.count) open")
         if phase == .resting { settle() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
             guard let self, self.unproven == app.uuid else { return }
             self.unproven = nil
             self.save()
+        }
+    }
+
+    /// The app's icon and name over it while it starts: it goes as soon as the app has drawn itself.
+    private func cover(_ app: App, with sleeper: StageSleeper) {
+        let uuid = app.uuid, began = Date()
+        sleeper.isUserInteractionEnabled = false
+        sleeper.isOpening = true
+        sleeper.frame = app.view.bounds
+        app.view.addSubview(sleeper)
+        covers[uuid] = sleeper
+        Task { [weak self] in
+            while let self, self.covers[uuid] === sleeper {
+                let waited = Date().timeIntervalSince(began)
+                let hasDrawn = self.apps[uuid]?.controller?.appSceneVC?.hasDrawn
+                if StageStart.isOver(waited: waited, hasDrawn: hasDrawn) {
+                    self.covers[uuid] = nil
+                    self.log("\(app.name) \(hasDrawn == true ? "was there" : "did not say when it was there, shown") after \(String(format: "%.1f", waited)) s")
+                    break
+                }
+                try? await Task.sleep(nanoseconds: 50_000_000)
+            }
+            UIView.animate(withDuration: 0.22, delay: 0, options: .allowUserInteraction) {
+                sleeper.alpha = 0
+            } completion: { _ in
+                sleeper.removeFromSuperview()
+            }
         }
     }
 
@@ -881,7 +928,8 @@ import UIKit
             unproven = onScreen
             order.open(onScreen)
         }
-        settle()
+        // it comes up like any app that is opened, and opens again once its card is there
+        if let onScreen, let app = apps[onScreen] { appear(app) } else { settle() }
     }
 
     // MARK: - The small window
@@ -931,7 +979,8 @@ import UIKit
         }
         let look = { @MainActor [weak self] in
             guard let self, self.phase != .switcher, let current = self.order.current, let app = self.apps[current] else { return }
-            guard let scene = app.controller?.appSceneVC else {
+            // its card is dark, whatever the app under it is going to be
+            guard self.covers[current] == nil, let scene = app.controller?.appSceneVC else {
                 self.statusBar.show(.lightContent, isHidden: false)
                 return
             }
@@ -964,7 +1013,6 @@ import UIKit
         return formatter
     }()
 
-
     private func describe(_ place: StagePlace) -> String {
         switch place {
         case .home: return "home"
@@ -981,8 +1029,11 @@ import UIKit
         soundCheck?.cancel()
         let check = DispatchWorkItem { [weak self] in
             guard let self, self.phase == .resting else { return }
-            let playing = AVAudioSession.sharedInstance().isOtherAudioPlaying
-            self.log("on screen: \(self.describe(self.order.place)), \(self.apps.count) open, sound playing: \(playing)")
+            let place = "on screen: \(self.describe(self.order.place)), \(self.apps.count) open"
+            // the answer comes from another process: never waited for here, where the next pull may begin
+            DispatchQueue.global(qos: .utility).async {
+                TandemLog.write("stage: \(place), sound playing: \(AVAudioSession.sharedInstance().isOtherAudioPlaying)")
+            }
         }
         soundCheck = check
         DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: check)
@@ -1005,24 +1056,43 @@ import UIKit
 }
 
 /// Asks for the screen's full 120 pictures a second while something moves. iOS picks fewer by itself when a movement is slow.
+/// It also counts them: a picture that comes late is a stutter, and the log then says so.
 @available(iOS 16.0, *)
-private final class StageRefresh: NSObject {
+@MainActor private final class StageRefresh: NSObject {
     private var link: CADisplayLink?
+    private var last: CFTimeInterval = 0
+    private var longest: CFTimeInterval = 0
+    private var pictures = 0
+    private var late = 0
 
     func start() {
-        guard link == nil, UIScreen.main.maximumFramesPerSecond > 60 else { return }
-        let link = CADisplayLink(target: self, selector: #selector(tick))
-        link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+        guard link == nil else { return }
+        (last, longest, pictures, late) = (0, 0, 0, 0)
+        let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        if UIScreen.main.maximumFramesPerSecond > 60 {
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+        }
         link.add(to: .main, forMode: .common)
         self.link = link
     }
 
-    func stop() {
-        link?.invalidate()
-        link = nil
+    /// How it went, for the log. Nil when nothing was moving.
+    func stop() -> String? {
+        guard let link else { return nil }
+        link.invalidate()
+        self.link = nil
+        return pictures > 0 ? "moved with \(pictures) pictures, \(late) late, the longest took \(Int(longest * 1000)) ms" : nil
     }
 
-    @objc private func tick() {}
+    @objc private func tick(_ link: CADisplayLink) {
+        if last > 0 {
+            let took = link.timestamp - last
+            pictures += 1
+            longest = max(longest, took)
+            if took > 0.025 { late += 1 }
+        }
+        last = link.timestamp
+    }
 }
 
 // MARK: - The handle

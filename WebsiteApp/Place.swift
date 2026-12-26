@@ -22,6 +22,18 @@ struct Place {
     /// What the page looked like there. Shown while it loads again.
     private static let pictureFile = folder.appendingPathComponent("place.jpg")
 
+    /// Everything is written here, one after the other, so that the page never waits for the disk.
+    private static let queue = DispatchQueue(label: "tandem.place", qos: .utility)
+    private static let clock: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return formatter
+    }()
+
+    /// Waits until all of it is on disk: iOS may end the app a moment after it is left.
+    static func finishWriting() { queue.sync {} }
+
     @MainActor static func picture() -> UIImage? {
         guard let data = try? Data(contentsOf: pictureFile), let picture = UIImage(data: data, scale: UIScreen.main.scale),
               // taken with the phone on its side it doesn't fit upright
@@ -30,7 +42,7 @@ struct Place {
     }
 
     static func keep(_ picture: UIImage) {
-        DispatchQueue.global(qos: .utility).async {
+        queue.async {
             guard let data = picture.jpegData(compressionQuality: 0.6) else { return }
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try? data.write(to: pictureFile, options: .atomic)
@@ -50,22 +62,34 @@ struct Place {
         stored["session"] = session
         stored["color"] = color
         stored["home"] = home
-        guard let data = try? PropertyListSerialization.data(fromPropertyList: stored, format: .binary, options: 0) else { return }
-        try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-        try? data.write(to: Self.file, options: .atomic)
+        let all = stored
+        Self.queue.async {
+            guard let data = try? PropertyListSerialization.data(fromPropertyList: all, format: .binary, options: 0) else { return }
+            try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+            try? data.write(to: Self.file, options: .atomic)
+        }
     }
 
     /// Lines for finding out later what happened, in the same folder. Names of sites only, no whole addresses.
     static func log(_ line: String) {
-        let file = folder.appendingPathComponent("log.txt")
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        var text = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
-        if text.utf8.count > 64 * 1024 { text = String(text.suffix(16 * 1024)) }
-        text += "\(formatter.string(from: Date())) \(line)\n"
-        try? text.write(to: file, atomically: true, encoding: .utf8)
+        let now = Date()
+        queue.async {
+            let file = folder.appendingPathComponent("log.txt")
+            let text = Data("\(clock.string(from: now)) \(line)\n".utf8)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            guard let handle = try? FileHandle(forWritingTo: file) else {
+                try? text.write(to: file)
+                return
+            }
+            defer { try? handle.close() }
+            if let size = try? handle.seekToEnd(), size > 64 * 1024, let all = try? Data(contentsOf: file) {
+                // the newest quarter stays
+                try? handle.truncate(atOffset: 0)
+                try? handle.seek(toOffset: 0)
+                try? handle.write(contentsOf: Data(all.suffix(16 * 1024)))
+            }
+            try? handle.write(contentsOf: text)
+        }
     }
 }
 

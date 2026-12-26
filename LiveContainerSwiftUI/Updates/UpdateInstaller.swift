@@ -26,8 +26,13 @@ enum UpdateInstaller {
     nonisolated static func cleanUp() {
         let fm = FileManager.default
         for name in (try? fm.contentsOfDirectory(atPath: fm.temporaryDirectory.path)) ?? [] where name.hasPrefix(folderPrefix) {
-            try? fm.removeItem(at: fm.temporaryDirectory.appendingPathComponent(name))
+            discard(fm.temporaryDirectory.appendingPathComponent(name))
         }
+    }
+
+    /// An app is thousands of files: deleted on the side, so that nothing on screen waits for it.
+    private nonisolated static func discard(_ folder: URL) {
+        Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: folder) }
     }
 
     /// Throws when it couldn't, and then the installed version is untouched.
@@ -36,7 +41,7 @@ enum UpdateInstaller {
         let fm = FileManager.default
         let work = fm.temporaryDirectory.appendingPathComponent(folderPrefix + UUID().uuidString, isDirectory: true)
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: work) }
+        defer { discard(work) }
 
         if !update.found.entry.files.isEmpty {
             try await replaceFiles(update, onlyWiFi: onlyWiFi, in: work, isRunning: isRunning)
@@ -47,7 +52,7 @@ enum UpdateInstaller {
         guard info.bundleIdentifier() == app.appInfo.bundleIdentifier() else { throw "td.updates.differentApp".loc }
         try Task.checkCancellation()
         // it may have been opened during the download
-        try await swap(app, for: new, origin: UpdateOrigin(update.found.entry, after: UpdateOrigin(app.appInfo.updateOrigin)).stored, isRunning: isRunning)
+        try await swap(app, for: new, in: work, origin: UpdateOrigin(update.found.entry, after: UpdateOrigin(app.appInfo.updateOrigin)).stored, isRunning: isRunning)
     }
 
     /// The same website, address, name and saved things, in the WebsiteApp this Tandem came with.
@@ -56,15 +61,15 @@ enum UpdateInstaller {
         let fm = FileManager.default
         let work = fm.temporaryDirectory.appendingPathComponent(folderPrefix + UUID().uuidString, isDirectory: true)
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: work) }
+        defer { discard(work) }
         let site = try await Websites.added(app)
         let new = try await unpack(template, to: work)
         try Websites.fill(new, with: site)
-        try await swap(app, for: new, origin: app.appInfo.updateOrigin, isRunning: isRunning)
+        try await swap(app, for: new, in: work, origin: app.appInfo.updateOrigin, isRunning: isRunning)
     }
 
     /// Puts the unpacked app in the place of the installed one, which is back if anything fails.
-    private static func swap(_ app: LCAppModel, for new: URL, origin: [String: String]?, isRunning: @MainActor (LCAppModel) -> Bool) async throws {
+    private static func swap(_ app: LCAppModel, for new: URL, in work: URL, origin: [String: String]?, isRunning: @MainActor (LCAppModel) -> Bool) async throws {
         let fm = FileManager.default
         // from here on it can't be opened until the update is done
         guard !isRunning(app) else { throw UpdateProblem.running(app.displayName) }
@@ -82,7 +87,8 @@ enum UpdateInstaller {
             LCAppModel.copy(fromApp: app, toAppInfo: installed)
             installed.installationDate = Date.now
             installed.updateOrigin = origin
-            try? fm.removeItem(at: old)
+            // moving it is one step, and what is in `work` is deleted on the side
+            if (try? fm.moveItem(at: old, to: work.appendingPathComponent("old"))) == nil { try? fm.removeItem(at: old) }
             show(installed, insteadOf: app)
         } catch {
             try? UpdateFiles.putBack(old)

@@ -43,6 +43,8 @@ final class Home: UIViewController {
     /// How often each was opened, and those that iOS closes (Lose), now or while Tandem is away.
     private var opens: [String: Int] = [:]
     private var quit: Set<String> = []
+    /// Those that had their card over them while they started.
+    private var covered: Set<String> = []
     private var lostWhenAway: String?
     private var floating: DecoratedAppSceneViewController?
     private let state = UILabel()
@@ -148,8 +150,10 @@ final class Home: UIViewController {
             guard let app = open[name], let view = app.view else { continue }
             let content = app.appSceneVC.content
             content.note()
+            let covers = view.subviews.filter { $0 is StageSleeper }.count
+            if covers > 0 { covered.insert(name) }
             let fills = !view.isHidden && view.alpha == 1 && view.transform.isIdentity && view.frame == host.bounds
-            parts.append("\(name):\(view.isHidden ? "hidden" : fills ? "shown" : "moving"),touches \(content.touches),layouts \(content.layouts),opens \(opens[name] ?? 0)")
+            parts.append("\(name):\(view.isHidden ? "hidden" : fills ? "shown" : "moving"),touches \(content.touches),layouts \(content.layouts),opens \(opens[name] ?? 0),covers \(covers),covered \(covered.contains(name) ? 1 : 0),behind \(app.appSceneVC.isSaidHidden ? 1 : 0)")
         }
         parts.append("home \(homeTouches)")
         parts.append("bar \(view.window?.windowScene?.statusBarManager?.statusBarStyle.rawValue ?? -1)")

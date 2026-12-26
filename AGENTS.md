@@ -28,10 +28,17 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - An app that ends while hidden or while Tandem is away keeps its card (`StageSleeper`) and opens again when it is on
   screen (`StageEnd`). One that ends in use goes, as does a reopened one that ends within 10 seconds. Locked, hidden and JIT
   apps are never remembered. `TDOpenApps` and `TDOnScreen` bring the cards back after Tandem itself ended.
+- An app that starts has its card over it (`cover`) until it says in `.tandem-state` that its first screen is up (`ready`), 6 seconds at
+  most. `StageServices` keeps that page mapped while the app is open, and clears it before each start (`startedAnew`). Tandem writes
+  `hidden` in it, so an app nobody sees looks at its status bar every 2 seconds instead of twice a second.
+- With one app open a tap on the handle switches (`jump`): the phone's log of 26 December 2026 had five visits to the switcher with one card.
+- `StageRefresh` counts the pictures of every movement. The log says `moved with 48 pictures, 0 late, the longest took 9 ms`: late means over
+  25 ms, so a stutter in Tandem itself. What an app draws isn't in it.
+- Nothing in Stage may wait for another process or the disk on the main thread (the sound, `.tandem-state`, deleting an old app).
 - `StageServices.swift` is what Stage needs from the rest of Tandem; `ci/harness` has stand-ins for it.
 - `StageStatusBar`: the clock and battery follow the app. Its scene's client settings are no use: `statusBarDisabled` makes
   every app say "hidden" (4.0.2 hid them over every app). `TDStatusBar.m` asks the app's own screen instead, twice a
-  second, and leaves the answer in `.tandem-state`. Not known means shown.
+  second while it is seen, and leaves the answer in `.tandem-state`. Not known means shown.
 - `PiPManager` takes over the sound only when picture in picture starts. Doing it in `init` could pause an app's music on a
   switch (likely cause, read from the code; not proven on the phone yet).
 - Picture in picture is the whole app, scaled down (LiveContainer's `PiPManager`). The app is out of the switcher meanwhile.

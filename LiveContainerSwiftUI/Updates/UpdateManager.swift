@@ -225,7 +225,9 @@ final class UpdateManager: ObservableObject {
         // some time to finish when Tandem is left in the middle
         let extra = ExtraTime()
         defer { extra.giveBack() }
-        let what = "\(update.app.displayName) \(update.app.version) to \(update.found.entry.version)"
+        // of an app that only gets new files, the version is that of those files
+        let origin = update.found.entry.files.isEmpty ? nil : UpdateOrigin(update.app.appInfo.updateOrigin)
+        let what = "\(update.app.displayName) \(origin?.version ?? update.app.version) to \(update.found.entry.version)"
         log("updating \(what), \(update.found.isAutomatic ? "from its own source" : "offered")")
         do {
             try await UpdateInstaller.install(update, onlyWiFi: onlyWiFi, isRunning: isRunning)

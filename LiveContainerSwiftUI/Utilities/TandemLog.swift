@@ -57,7 +57,10 @@ import UIKit
         ]
         for (name, message) in events {
             center.addObserver(forName: name, object: nil, queue: nil) { _ in
-                write("app: \(message), other sound playing: \(AVAudioSession.sharedInstance().isOtherAudioPlaying)")
+                // another process answers that, and coming back on screen shouldn't wait for it
+                DispatchQueue.global(qos: .utility).async {
+                    write("app: \(message), other sound playing: \(AVAudioSession.sharedInstance().isOtherAudioPlaying)")
+                }
             }
         }
     }

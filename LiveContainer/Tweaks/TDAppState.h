@@ -27,6 +27,10 @@ typedef struct {
     /// How it wants the clock and battery: 0 when it can't be told, else 1 for light or 3 for dark (as UIStatusBarStyle),
     /// plus TD_BAR_HIDDEN.
     uint32_t bar;
+    /// 1 once the app has a screen of its own up. Until then Tandem shows its icon and name.
+    uint32_t ready;
+    /// Written by Tandem: 1 while the app is open behind another one.
+    uint32_t hidden;
 } TDAppState;
 
 #endif

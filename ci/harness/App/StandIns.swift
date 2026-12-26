@@ -58,6 +58,12 @@ public final class AppSceneViewController: UIViewController {
         view.addSubview(content)
     }
     func openURLScheme(_ url: String) {}
+    /// Like an app that takes a moment to start.
+    private let made = Date()
+    var hasDrawn: Bool? { Date().timeIntervalSince(made) > 0.6 }
+    private(set) var isSaidHidden = false
+    func startedAnew() {}
+    func setHidden(_ isHidden: Bool) { isSaidHidden = isHidden }
 }
 
 /// The inside of a stand-in app.

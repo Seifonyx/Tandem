@@ -163,7 +163,8 @@ final class SiteController: UIViewController {
     override var preferredStatusBarStyle: UIStatusBarStyle { view.backgroundColor?.resolvedColor(with: traitCollection).isDark == true ? .lightContent : .darkContent }
 
     private func paint(_ color: UIColor) {
-        view.backgroundColor = color
+        guard color != view.backgroundColor else { return }
+        UIView.animate(withDuration: view.window == nil ? 0 : 0.25, delay: 0, options: .allowUserInteraction) { self.view.backgroundColor = color }
         setNeedsStatusBarAppearanceUpdate()
     }
 
@@ -230,7 +231,10 @@ final class SiteController: UIViewController {
 
     /// Kept every 2 seconds while something changes, and when the app is left.
     func keepPlace(isLeaving: Bool = false) {
-        defer { keepPicture(now: isLeaving) }
+        defer {
+            keepPicture(now: isLeaving)
+            if isLeaving { Place.finishWriting() }
+        }
         // not while it is still on its way back to where it was
         guard let page = web.url, page.scheme?.hasPrefix("http") == true, trouble.isHidden, scrollTo == nil else { return }
         let scroll = Double(max(0, web.scrollView.contentOffset.y))

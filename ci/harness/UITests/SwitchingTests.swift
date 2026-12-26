@@ -86,6 +86,7 @@ final class SwitchingTests: XCTestCase {
         waitFor("home")
         app.buttons["Open Browser"].tap()
         waitFor("Browser")
+        waitUntil("both have started") { self.count("covers", "Music") == 0 && self.count("covers", "Browser") == 0 }
     }
 
     // MARK: the tests
@@ -131,6 +132,38 @@ final class SwitchingTests: XCTestCase {
         at(0.95, 0.5).tap()
         waitFor("Music")
         nothingNoticed(["Music", "Browser"])
+    }
+
+    func testWithOneAppOpenATapGoesStraightThere() {
+        app.buttons["Open Music"].tap()
+        waitFor("Music")
+        handle.tap()
+        waitFor("home")
+        handle.tap()
+        waitFor("Music")
+        XCTAssertFalse(app.buttons["All apps"].exists)
+        // its card is still there for whoever wants to close it
+        pull(0.3, velocity: .slow, hold: 1)
+        XCTAssertTrue(app.buttons["All apps"].waitForExistence(timeout: 3))
+        app.buttons["All apps"].tap()
+        waitFor("home")
+        nothingNoticed(["Music"])
+    }
+
+    func testAnAppThatStartsIsCoveredUntilItIsThere() {
+        app.buttons["Open Music"].tap()
+        waitUntil("Music had its card, and it is gone") { self.count("covered", "Music") == 1 && self.count("covers", "Music") == 0 }
+        waitFor("Music")
+        nothingNoticed(["Music"])
+    }
+
+    func testAnAppIsToldWhetherItIsBehindAnother() {
+        openTwo()
+        XCTAssertEqual(count("behind", "Browser"), 0, state)
+        XCTAssertEqual(count("behind", "Music"), 1, state)
+        pull()
+        waitFor("Music")
+        waitUntil("Music knows that it is seen") { self.count("behind", "Music") == 0 && self.count("behind", "Browser") == 1 }
     }
 
     func testPullAndHoldOpensTheSwitcher() {

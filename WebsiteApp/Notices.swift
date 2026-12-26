@@ -11,6 +11,7 @@ final class Notice: UIVisualEffectView {
     private let button = UIButton(type: .system)
     private var action: () -> Void = {}
     private var isStaying = false
+    private var isGoing = false
     private var hiding: DispatchWorkItem?
 
     init() {
@@ -51,7 +52,7 @@ final class Notice: UIVisualEffectView {
         button.setTitle(title, for: .normal)
         self.action = action
         isStaying = stays
-        isHidden = false
+        appear()
         guard !stays else { return }
         let work = DispatchWorkItem { [weak self] in self?.hide() }
         hiding = work
@@ -65,7 +66,29 @@ final class Notice: UIVisualEffectView {
     private func hide() {
         hiding?.cancel()
         isStaying = false
-        isHidden = true
+        guard !isHidden, !isGoing else { return }
+        isGoing = true
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+            self.alpha = 0
+            self.transform = CGAffineTransform(translationX: 0, y: 14)
+        } completion: { _ in
+            // unless it was shown again meanwhile
+            if self.isGoing { self.isHidden = true }
+            self.isGoing = false
+        }
+    }
+
+    private func appear() {
+        if isHidden {
+            alpha = 0
+            transform = CGAffineTransform(translationX: 0, y: 14)
+            isHidden = false
+        }
+        isGoing = false
+        UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+            self.alpha = 1
+            self.transform = .identity
+        }
     }
 }
 

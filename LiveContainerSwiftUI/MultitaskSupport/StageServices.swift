@@ -62,10 +62,61 @@ import UIKit
     }
 }
 
+/// The page of memory an open app shares with Tandem (TDAppState.h). Looking at it costs nothing, where reading the file
+/// did, 4 times a second.
+private final class SharedState {
+    let page: UnsafeMutablePointer<TDAppState>
+
+    init?(_ file: URL) {
+        let size = MemoryLayout<TDAppState>.size
+        let handle = open(file.path, O_RDWR)
+        guard handle >= 0 else { return nil }
+        defer { close(handle) }
+        var info = stat()
+        // the app makes it this long before it writes in it
+        guard fstat(handle, &info) == 0, Int(info.st_size) >= size,
+              let found = mmap(nil, size, PROT_READ | PROT_WRITE, MAP_SHARED, handle, 0), found != MAP_FAILED else { return nil }
+        page = found.assumingMemoryBound(to: TDAppState.self)
+    }
+
+    deinit { munmap(page, MemoryLayout<TDAppState>.size) }
+
+    var isWritten: Bool { page.pointee.magic == UInt32(TD_APP_STATE_MAGIC) }
+}
+
+private var sharedStateKey: UInt8 = 0
+
 @available(iOS 16.0, *)
 extension AppSceneViewController {
+    /// Nil until the app has made it, the very first time it is opened.
+    @MainActor private var sharedState: SharedState? {
+        if let known = objc_getAssociatedObject(self, &sharedStateKey) as? SharedState { return known }
+        guard let uuid: String = dataUUID else { return nil }
+        for folder in [LCPath.dataPath, LCPath.lcGroupDataPath] {
+            guard let found = SharedState(folder.appendingPathComponent(uuid).appendingPathComponent(TD_APP_STATE_FILE)) else { continue }
+            objc_setAssociatedObject(self, &sharedStateKey, found, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+            return found
+        }
+        return nil
+    }
+
+    /// Before its process runs: what the last one wrote isn't about this one.
+    @MainActor func startedAnew() { sharedState?.page.pointee.magic = 0 }
+
     @MainActor var appStatusBar: StageBar {
-        guard let uuid: String = dataUUID, let state = StageServices.state(of: uuid) else { return StageBar(0) }
-        return StageBar(state.bar)
+        guard let state = sharedState, state.isWritten else { return StageBar(0) }
+        return StageBar(state.page.pointee.bar)
+    }
+
+    /// Whether the app has its first screen up. Nil while it hasn't said anything yet.
+    @MainActor var hasDrawn: Bool? {
+        guard let state = sharedState, state.isWritten else { return nil }
+        return state.page.pointee.ready != 0
+    }
+
+    /// An app nobody sees looks less often how it wants its status bar.
+    @MainActor func setHidden(_ isHidden: Bool) {
+        guard let state = sharedState, state.isWritten else { return }
+        state.page.pointee.hidden = isHidden ? 1 : 0
     }
 }

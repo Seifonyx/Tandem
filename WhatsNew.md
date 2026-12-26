@@ -8,6 +8,12 @@ The top heading is the version the next build ships as (ci/version.sh). One line
 - Websites: an extension or the ad blocker you turn on or off reaches a website that is open too. Before, it never came.
 - Switching: grab the handle while the last switch is still moving and it goes on from there. It jumped.
 - Switching: the screen's full 120 Hz while apps move, and no gap at the edge after a fast flick.
+- Switching: with one app open, a tap on the handle goes straight home, and another tap goes back. Pull and hold still shows its card.
+- Opening an app shows its icon and name until the app is there, instead of an empty screen. The first one you open now moves in like the others.
+- An app that iOS closed is back sooner: it opens at once and shows as soon as it is ready.
+- Coming back to Tandem and updates in the background no longer hold up a switch.
+- Apps behind the one you use do less, which saves battery.
+- Websites: nothing waits for the disk any more while you scroll, and messages at the bottom slide in and out.
 - Home Screen: Settings opens by itself for the last step.
 
 ## 4.0.6
