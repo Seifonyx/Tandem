@@ -360,6 +360,9 @@ let said = groups.map { ($0["action"] as? [String: String])?["selector"] ?? "-" 
 let filters = groups.map { ($0["trigger"] as? [String: String])?["url-filter"] ?? "" }
 check("the rules that hide are put into groups, in their order", said.map { $0.split(separator: ",").count } == [2000, 2000, 500, 1, 1, 1, 1] && said[4...] == ["-", "#late", ".x"])
 check("each group has its own way to say everywhere", Set(filters).count == groups.count && filters.allSatisfy { !$0.hasPrefix("^") || "https://t.co/".range(of: $0, options: .regularExpression) != nil })
+func set(_ ads: String?, _ items: [String]) -> ExtensionRules.Chosen { .init(ads: ads, items: items.map { .init(id: String($0.prefix(1)), name: $0, version: $0) }) }
+check("a newer list or extension is no new choice, so an open website is left alone", set("1", ["a1"]).isSameChoice(as: set("2", ["a2"])))
+check("turning something on or off is one", ![set(nil, ["a1"]), set("1", []), set("1", ["a1", "b1"])].contains { $0.isSameChoice(as: set("1", ["a1"])) })
 check("an error page is no list of ads", !ExtensionRules.isAdList(Data("<html>".utf8)) && !ExtensionRules.isAdList(Data("[]".utf8)))
 
 // icons on the Home Screen

@@ -40,7 +40,7 @@ final class SiteScene: UIResponder, UIWindowSceneDelegate {
         self.site = site
     }
 
-    func sceneWillResignActive(_ scene: UIScene) { site?.keepPlace() }
-    func sceneDidEnterBackground(_ scene: UIScene) { site?.keepPlace() }
-    func sceneDidDisconnect(_ scene: UIScene) { site?.keepPlace() }
+    func sceneWillResignActive(_ scene: UIScene) { site?.keepPlace(isLeaving: true) }
+    func sceneDidEnterBackground(_ scene: UIScene) { site?.keepPlace(isLeaving: true) }
+    func sceneDidDisconnect(_ scene: UIScene) { site?.keepPlace(isLeaving: true) }
 }

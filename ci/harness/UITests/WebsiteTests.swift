@@ -168,18 +168,24 @@ final class WebsiteTests: XCTestCase {
     }
 
     /// What Tandem leaves in a website's app: a copy of a folder with extensions, and which of them are on.
-    private func give(_ folder: String, ads: Bool, _ items: [(id: String, name: String)]) throws {
+    @discardableResult
+    private func give(_ folder: String, ads: Bool, _ items: [(id: String, name: String)]) throws -> URL {
         let project = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let from = project.appendingPathComponent(folder), to = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try XCTSkipUnless(FileManager.default.fileExists(atPath: from.appendingPathComponent("ads.json").path), "not downloaded")
         try FileManager.default.copyItem(at: from, to: to)
-        var set: [String: Any] = ["items": items.map { ["id": $0.id, "name": $0.name, "version": "1"] }]
-        if ads { set["ads"] = "1" }
-        try JSONSerialization.data(withJSONObject: set).write(to: to.appendingPathComponent("set.json"))
+        try choose(ads: ads, items, in: to)
         app.launchEnvironment["TDWebsiteExtensions"] = to.path
         // the real list blocks a page that is called ads.html
         open("http://localhost:8765/reading.html?t=\(UUID().uuidString)")
         waitFor("ads page")
+        return to
+    }
+
+    private func choose(ads: Bool, _ items: [(id: String, name: String)], in folder: URL) throws {
+        var set: [String: Any] = ["items": items.map { ["id": $0.id, "name": $0.name, "version": "1"] }]
+        if ads { set["ads"] = "1" }
+        try JSONSerialization.data(withJSONObject: set).write(to: folder.appendingPathComponent("set.json"), options: .atomic)
     }
 
     private func pullDown() {
@@ -223,6 +229,22 @@ final class WebsiteTests: XCTestCase {
         pick("Load without the ad blocker")
         waitFor("banner came")
         waitFor("Buy this")
+    }
+
+    /// Turned on and off in Tandem while the website is open behind it.
+    func testWhatIsTurnedOnReachesAnOpenWebsite() throws {
+        let folder = try give("ci/harness/Site/extensions", ads: false, [])
+        waitFor("banner came")
+        waitFor("Buy this")
+        try choose(ads: true, [("test extension", "Test extension")], in: folder)
+        waitFor("banner blocked")
+        waitFor("hello 1")
+        XCTAssertFalse(app.webViews.staticTexts["Buy this"].exists)
+        picture("website with what was turned on")
+        try choose(ads: false, [], in: folder)
+        waitFor("banner came")
+        waitFor("Buy this")
+        XCTAssertEqual(app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'hello'")).count, 0)
     }
 
     /// The real list takes a while the first time; on a phone Tandem has done that before.

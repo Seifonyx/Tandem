@@ -252,6 +252,12 @@ final class SwitchingTests: XCTestCase {
     func testPullsInARushEndClean() {
         openTwo()
         for _ in 0..<5 { pull(0.5, velocity: .fast) }
+        // the switcher too, opened and left while it still moves
+        for _ in 0..<2 {
+            XCTAssertTrue(handle.waitForExistence(timeout: 3))
+            handle.tap()
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        }
         usleep(900_000)
         let shown = state.components(separatedBy: ":shown").count - 1
         XCTAssertEqual(shown, 1, state)

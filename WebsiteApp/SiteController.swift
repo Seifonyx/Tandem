@@ -45,6 +45,11 @@ final class SiteController: UIViewController {
     private var lastWindow = Date.distantPast
     /// A page is on its way. The frames inside one load all the time, that is nobody's business.
     private var isOnItsWay = false
+    /// The page as it was, over the one that is loading again.
+    private var cover: UIImageView?
+    private var coveredSince = Date()
+    private var pictureTaken = Date.distantPast
+    private var isPictureOld = false
 
     init(start: URL, name: String, color: UIColor? = nil) {
         self.start = start
@@ -133,8 +138,12 @@ final class SiteController: UIViewController {
             watching.append(web.observe(\.fullscreenState) { [weak self] web, _ in MainActor.assumeIsolated { self?.fullScreenChanged(web.fullscreenState.rawValue) } })
         }
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.keepPlace() }
+            MainActor.assumeIsolated {
+                self?.keepPlace()
+                self?.lookForChanges()
+            }
         }
+        if place != nil { coverUp() }
         extensions.present = { [weak self] in self?.showOver($0) }
         extensions.start(on: web) { [weak self] in self?.open(place) }
         #if targetEnvironment(simulator)
@@ -177,6 +186,7 @@ final class SiteController: UIViewController {
         isOnItsWay = false
         showProgress()
         followColor()
+        uncoverIfThere()
     }
 
     private func fullScreenChanged(_ state: Int) {
@@ -219,15 +229,70 @@ final class SiteController: UIViewController {
     }
 
     /// Kept every 2 seconds while something changes, and when the app is left.
-    func keepPlace() {
+    func keepPlace(isLeaving: Bool = false) {
+        defer { keepPicture(now: isLeaving) }
         // not while it is still on its way back to where it was
         guard let page = web.url, page.scheme?.hasPrefix("http") == true, trouble.isHidden, scrollTo == nil else { return }
         let scroll = Double(max(0, web.scrollView.contentOffset.y))
         let now = "\(page.absoluteString) \(Int(scroll))"
         guard now != kept else { return }
         kept = now
+        isPictureOld = true
         Place(start: start.absoluteString, page: page.absoluteString, scroll: scroll, session: web.interactionState as? Data,
               color: view.backgroundColor?.resolvedColor(with: traitCollection).parts, home: home).save()
+    }
+
+    // MARK: its last picture
+
+    private func coverUp() {
+        guard let picture = Place.picture() else { return }
+        let cover = UIImageView(image: picture)
+        cover.isUserInteractionEnabled = false
+        cover.contentMode = .top
+        cover.clipsToBounds = true
+        cover.frame = holder.bounds
+        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        holder.addSubview(cover)
+        self.cover = cover
+        coveredSince = Date()
+        // never for long: what is under it is what counts
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.uncover("it took too long") }
+    }
+
+    private func uncover(_ why: String) {
+        guard let cover else { return }
+        self.cover = nil
+        Place.log("its last picture was shown for \(String(format: "%.1f", Date().timeIntervalSince(coveredSince))) s, \(why)")
+        UIView.animate(withDuration: 0.25, delay: 0, options: .allowUserInteraction) { cover.alpha = 0 } completion: { _ in cover.removeFromSuperview() }
+    }
+
+    /// The page is there, and at its place.
+    private func uncoverIfThere() {
+        guard cover != nil, !isOnItsWay, web.url != nil, scrollTo == nil || timesThere > 0 else { return }
+        // what a page draws right after it arrived comes a moment later
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in self?.uncover("the page is there") }
+    }
+
+    /// At most every 10 seconds, and when the app is left.
+    private func keepPicture(now: Bool = false) {
+        guard isPictureOld, cover == nil, !isOnItsWay, scrollTo == nil, trouble.isHidden, presentedViewController == nil,
+              now || Date().timeIntervalSince(pictureTaken) > 10, web.bounds.width > 0, web.window === view.window else { return }
+        // not under a finger: it could make the page stutter
+        guard now || !(web.scrollView.isTracking || web.scrollView.isDecelerating) else { return }
+        isPictureOld = false
+        pictureTaken = Date()
+        web.takeSnapshot(with: nil) { image, _ in
+            if let image { Place.keep(image) }
+        }
+    }
+
+    /// Something was turned on or off for this website in Tandem.
+    private func lookForChanges() {
+        extensions.look(on: web, isBusy: presentedViewController != nil || isOnItsWay || cover != nil) { [weak self] in
+            guard let self, self.web.url != nil else { return }
+            self.startScrolling(to: Double(max(0, self.web.scrollView.contentOffset.y)))
+            self.web.reload()
+        }
     }
 
     private func startScrolling(to scroll: Double) {
@@ -247,6 +312,7 @@ final class SiteController: UIViewController {
         }
         // there, and still there a second later: a page that is still being drawn can jump back up
         timesThere = abs(view.contentOffset.y - target) < 2 ? timesThere + 1 : 0
+        uncoverIfThere()
         if timesThere > 4 {
             scrollTo = nil
             return
@@ -330,6 +396,7 @@ final class SiteController: UIViewController {
         if error.domain == "WebKitErrorDomain" { return }
         Place.log("could not load: \(error.domain) \(error.code)")
         let isOffline = [NSURLErrorNotConnectedToInternet, NSURLErrorDataNotAllowed, NSURLErrorNetworkConnectionLost].contains(error.code)
+        uncover("there is trouble")
         trouble.show(isOffline ? "No internet connection" : "\(name) can’t be reached", about: isOffline ? "" : error.localizedDescription)
     }
 

@@ -160,6 +160,7 @@ grep -E "^Test Case .* (passed|failed)" "$RES/uitest-log.txt" | sed -E "s/^Test 
 grep -E "error: " "$RES/uitest-log.txt" | awk '!seen[$0]++' | cut -c1-400 | head -30 >> "$RES/summary.txt"
 # what the website app wrote down itself
 cp "$(xcrun simctl get_app_container "$SIM" io.github.seifonyx.tandem.site data)/Library/Application Support/TandemWebsite/log.txt" "$RES/website-log.txt" 2>/dev/null
+grep -E "last picture|extensions: " "$RES/website-log.txt" | tail -12
 if [ $verdict != PASS ]; then
     tail -25 "$RES/uitest-log.txt"
     echo "--- the website app's log"; grep -E "extension|ad blocker" "$RES/website-log.txt" | cut -c1-900 | tail -40

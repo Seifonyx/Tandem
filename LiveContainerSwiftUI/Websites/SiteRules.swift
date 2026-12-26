@@ -195,6 +195,11 @@ enum ExtensionRules {
         /// Which list of advertisements it got. Nil: the ad blocker is off.
         var ads: String?
         var items: [Item]
+
+        /// The same things are on, only newer or older ones. The person changed nothing then, so an open website is left alone.
+        func isSameChoice(as other: Chosen) -> Bool {
+            (ads == nil) == (other.ads == nil) && items.map(\.id) == other.items.map(\.id)
+        }
     }
 
     /// The list as it was downloaded is ads.json, and the folder adRules has it the way iOS reads it.

@@ -66,7 +66,11 @@ struct HomeScreenView: View {
             ticked = Set(before ?? (adding == nil ? model.apps.map { $0.appInfo.relativeBundlePath as String } : []))
             if let adding { ticked.insert(adding) }
         }
-        .fullScreenCover(isPresented: $isAsking, onDismiss: { isHandedOver = true }) { SafariView(url: $profile).ignoresSafeArea() }
+        .fullScreenCover(isPresented: $isAsking, onDismiss: {
+            isHandedOver = true
+            // the last step is there, so nobody has to come back here for it
+            openSettings()
+        }) { SafariView(url: $profile).ignoresSafeArea() }
     }
 
     private var chosen: [LCAppModel] { model.apps.filter(isTicked) }

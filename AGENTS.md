@@ -18,6 +18,8 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - `LCMultitaskMode` 2, on by default (`StageManager.registerDefaults`). 0 and 1 are LiveContainer's windows.
 - Only transforms move an app's view: never its size, its foreground state or its touches. A frame set while a view is
   transformed is wrong, so `updateMaximizedFrameWithSettings:` sets bounds and centre.
+- A new touch never waits for the last movement: `takeOver` ends that one and lets what was seen glide into the new one. A `StageRefresh`
+  keeps the screen at 120 Hz while something moves. An app needs `CADisableMinimumFrameDurationOnPhone` in its own Info.plist for that.
 - Hidden apps stay in the foreground state, so music goes on. It costs battery.
 - `LiveContainer/Tweaks/TDSuspendGuard.m`, in every open app: marks its open files so that iOS can pause it with one locked.
   Without it iOS ended Vesper 2 seconds after Tandem was left (0xDEAD10CC, crash reports of 25 December 2026): every app's
@@ -62,6 +64,7 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - `SiteRules.swift` is in both and in ci/tests: addresses, where links go, name and icon from a page.
 - `Place.swift`: page, scroll place and WebKit's own history every 2 seconds into the website's own container
   (`Library/Application Support/TandemWebsite`, with a log.txt), so it opens where it was after iOS closed it.
+- `place.jpg` beside it is the page's last picture, shown over the page until that is there again (6 seconds at most).
 - An added website is a copy of the WebsiteApp of its day; `UpdateManager.renewWebsites` renews it after Tandem was updated,
   with its address, name and container. Its icon is looked up again.
 - Windows a page opens by itself (`Windows.swift`): the page gets one nobody sees, because one that is refused is tried again
@@ -73,7 +76,8 @@ apps open at once, each full screen, with switching the apps never notice; and a
   video was gone once the phone was turned (seen on the simulator, 26 December 2026).
 - Nothing in it is made for one particular site.
 - `WebExtensions.swift` (Tandem) keeps the ad list and the extensions in `Documents/Tandem/Extensions` and copies what is on for a website
-  into its app, `TandemExtensions/` (`set.json` says what). `WebsiteApp/Extensions.swift` reads it. An open website gets it once closed.
+  into its app, `TandemExtensions/` (`set.json` says what). `WebsiteApp/Extensions.swift` reads it. An open
+  website gets at once what the person turned on or off, and loads its page again (`SiteExtensions.look`); newer versions wait until it is closed.
 - The ad blocker is EasyList as Adblock Plus makes it for iOS, renewed every 4 days. Tandem turns it into iOS's own form
   (`AdRules`), so no website waits for it; only after an iOS update a website does that itself, once.
 - iOS makes one rule of all that hide for the same addresses, and past some thousands the rest hides nothing: `ExtensionRules.grouped`.

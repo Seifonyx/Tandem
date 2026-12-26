@@ -79,6 +79,10 @@ import UIKit
     private var statusBarTimer: Timer?
     private var loggedStatusBar = ""
 
+    private let tick = UIImpactFeedbackGenerator(style: .light)
+    private let thump = UIImpactFeedbackGenerator(style: .medium)
+    private let refresh = StageRefresh()
+
     private var opening: Set<String> = []
     private var isAway = false
     private var returned: Date?
@@ -253,11 +257,12 @@ import UIKit
 
     // MARK: - Animation
 
-    private func animate(duration: TimeInterval, velocity: CGFloat = 0, _ changes: @escaping () -> Void, completion: @escaping () -> Void = {}) {
+    private func animate(duration: TimeInterval, velocity: CGFloat = 0, damping: CGFloat = 0.92, _ changes: @escaping () -> Void, completion: @escaping () -> Void = {}) {
         if phase != .switcher { phase = .settling }
+        refresh.start()
         // nothing reaches the apps while they move
         overlay.isHidden = false
-        let timing = UISpringTimingParameters(dampingRatio: 0.92, initialVelocity: CGVector(dx: velocity, dy: 0))
+        let timing = UISpringTimingParameters(dampingRatio: damping, initialVelocity: CGVector(dx: velocity, dy: 0))
         let animator = UIViewPropertyAnimator(duration: duration, timingParameters: timing)
         animator.isUserInteractionEnabled = false
         animator.addAnimations(changes)
@@ -283,9 +288,37 @@ import UIKit
         }
     }
 
+    /// Does something new while the last switch may still be moving. That one ends at once, and what is on screen glides
+    /// from where it was seen into the new movement, so that nothing jumps under the finger.
+    private func takeOver(_ body: () -> Void) {
+        guard let animator, animator.state == .active else { return body() }
+        let seen = apps.values.compactMap { app -> (UIView, CATransform3D)? in
+            guard !app.view.isHidden, let shown = app.view.layer.presentation() else { return nil }
+            return (app.view, shown.transform)
+        }
+        body()
+        var isGliding = false
+        for (view, was) in seen where !view.isHidden && view.superview != nil {
+            let now = view.layer.transform
+            for (key, difference, least) in [("transform.translation.x", was.m41 - now.m41, 0.5), ("transform.translation.y", was.m42 - now.m42, 0.5),
+                                             ("transform.scale", was.m11 - now.m11, 0.002)] where abs(difference) > least {
+                let glide = CABasicAnimation(keyPath: key)
+                glide.isAdditive = true
+                glide.fromValue = difference
+                glide.toValue = 0
+                glide.duration = 0.28
+                glide.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.8, 0.2, 1)
+                view.layer.add(glide, forKey: "td." + key)
+                isGliding = true
+            }
+        }
+        if isGliding { log("took over a switch that was still moving") }
+    }
+
     /// The state between switches: the current app fills the screen, the others are hidden and keep running.
     private func settle() {
         phase = .resting
+        refresh.stop()
         for (uuid, app) in apps {
             let view = app.view
             view.transform = .identity
@@ -326,13 +359,16 @@ import UIKit
         let distance = max(0, gesture.translation(in: gesture.view?.window).x * inward)
         switch gesture.state {
         case .began:
-            finishAnimations()
-            guard phase == .resting, let target = order.pullTarget else {
-                gesture.isEnabled = false
-                gesture.isEnabled = true
-                return
+            takeOver {
+                finishAnimations()
+                guard phase == .resting, let target = order.pullTarget else {
+                    gesture.isEnabled = false
+                    gesture.isEnabled = true
+                    return
+                }
+                beginPull(to: target)
+                movePull(distance)
             }
-            beginPull(to: target)
         case .changed:
             guard phase == .pulling else { return }
             movePull(distance)
@@ -354,6 +390,9 @@ import UIKit
 
     private func beginPull(to target: StagePlace) {
         phase = .pulling
+        refresh.start()
+        tick.prepare()
+        thump.prepare()
         pullTarget = target
         host.window?.endEditing(true)
         overlay.isHidden = false
@@ -419,13 +458,14 @@ import UIKit
         let relative = remaining > 1 ? min(12, abs(velocity) / remaining) : 0
         let end: CGFloat = switches ? width : 0
         let current = order.current
-        animate(duration: 0.36, velocity: relative) { [self] in
+        // no overshoot: past the edge there is nothing to show
+        animate(duration: 0.36, velocity: relative, damping: 1) { [self] in
             place(pull: end, from: current, to: target)
         }
         if switches {
             order.go(to: target)
             log("switched to \(describe(target))")
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            tick.impactOccurred()
         }
         pullTarget = nil
     }
@@ -471,11 +511,13 @@ import UIKit
     // MARK: - The switcher
 
     @objc private func handleTapped() {
-        finishAnimations()
-        switch phase {
-        case .resting: enterSwitcher()
-        case .switcher: leaveSwitcher(to: order.place)
-        default: break
+        takeOver {
+            finishAnimations()
+            switch phase {
+            case .resting: enterSwitcher()
+            case .switcher: leaveSwitcher(to: order.place)
+            default: break
+            }
         }
     }
 
@@ -483,7 +525,7 @@ import UIKit
         guard !order.reachable.isEmpty else { return }
         toFloat = nil
         host.window?.endEditing(true)
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        thump.impactOccurred()
         phase = .switcher
         pullTarget = nil
         cardOrder = order.reachable
@@ -552,13 +594,15 @@ import UIKit
     }
 
     @objc private func overlayTapped(_ gesture: UITapGestureRecognizer) {
-        finishAnimations()
-        guard phase == .switcher else { return }
         let x = gesture.location(in: overlay).x - cards.size.width / 2
-        if let index = cards.card(at: x, scroll: scroll), cardOrder.indices.contains(index) {
-            leaveSwitcher(to: .app(cardOrder[index]))
-        } else {
-            leaveSwitcher(to: order.place)
+        takeOver {
+            finishAnimations()
+            guard phase == .switcher else { return }
+            if let index = cards.card(at: x, scroll: scroll), cardOrder.indices.contains(index) {
+                leaveSwitcher(to: .app(cardOrder[index]))
+            } else {
+                leaveSwitcher(to: order.place)
+            }
         }
     }
 
@@ -568,7 +612,7 @@ import UIKit
         let velocity = gesture.velocity(in: overlay)
         switch gesture.state {
         case .began:
-            finishAnimations()
+            takeOver { finishAnimations() }
             guard phase == .switcher else { return }
             scrollStart = scroll
             liftedCard = nil
@@ -958,6 +1002,27 @@ import UIKit
 @MainActor struct StageSmallWindow {
     var start: @MainActor (DecoratedAppSceneViewController) -> Void
     var stop: @MainActor (_ restore: Bool) -> Void
+}
+
+/// Asks for the screen's full 120 pictures a second while something moves. iOS picks fewer by itself when a movement is slow.
+@available(iOS 16.0, *)
+private final class StageRefresh: NSObject {
+    private var link: CADisplayLink?
+
+    func start() {
+        guard link == nil, UIScreen.main.maximumFramesPerSecond > 60 else { return }
+        let link = CADisplayLink(target: self, selector: #selector(tick))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+    }
+
+    @objc private func tick() {}
 }
 
 // MARK: - The handle

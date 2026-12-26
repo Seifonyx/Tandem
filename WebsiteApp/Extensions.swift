@@ -10,7 +10,8 @@ import WebKit
 @MainActor
 final class SiteExtensions {
     private let folder: URL
-    private let chosen: ExtensionRules.Chosen
+    private var chosen: ExtensionRules.Chosen
+    private var isChanging = false
     private var host: AnyObject?
     private(set) var isBlocking = false
     /// Shows a page of an extension over the website.
@@ -20,13 +21,18 @@ final class SiteExtensions {
         // the tests bring their own
         folder = ProcessInfo.processInfo.environment["TDWebsiteExtensions"].map { URL(fileURLWithPath: $0, isDirectory: true) }
             ?? Bundle.main.bundleURL.appendingPathComponent(ExtensionRules.place, isDirectory: true)
-        chosen = (try? Data(contentsOf: folder.appendingPathComponent(ExtensionRules.chosen)))
-            .flatMap { try? JSONDecoder().decode(ExtensionRules.Chosen.self, from: $0) } ?? ExtensionRules.Chosen(ads: nil, items: [])
+        chosen = ExtensionRules.Chosen(ads: nil, items: [])
+        chosen = given() ?? chosen
+    }
+
+    private func given() -> ExtensionRules.Chosen? {
+        (try? Data(contentsOf: folder.appendingPathComponent(ExtensionRules.chosen))).flatMap { try? JSONDecoder().decode(ExtensionRules.Chosen.self, from: $0) }
     }
 
     /// Before the web view is made.
     func prepare(_ configuration: WKWebViewConfiguration) {
-        guard #available(iOS 18.4, *), !chosen.items.isEmpty else { return }
+        // also with none: one can be turned on while the website is open
+        guard #available(iOS 18.4, *) else { return }
         let host = ExtensionHost { [weak self] in self?.present($0) }
         configuration.webExtensionController = host.controller
         self.host = host
@@ -40,13 +46,43 @@ final class SiteExtensions {
             isGone = true
             go()
         }
-        guard chosen.ads != nil || host != nil else { return leave() }
+        guard chosen.ads != nil || !chosen.items.isEmpty else { return leave() }
+        let began = Date()
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { leave() }
         Task { @MainActor in
             async let ads: Void = blockAds(on: web)
             async let extensions: Void = load(on: web)
             _ = await (ads, extensions)
+            Place.log("extensions: ready after \(String(format: "%.1f", Date().timeIntervalSince(began))) s")
             leave()
+        }
+    }
+
+    /// Looks whether something was turned on or off in Tandem while the website was open, and loads the page again with it.
+    /// Not while something plays: it would stop.
+    func look(on web: WKWebView, isBusy: Bool, reload: @escaping () -> Void) {
+        guard !isChanging, !isBusy, let now = given(), now != chosen else { return }
+        isChanging = true
+        web.requestMediaPlaybackState { [weak self] state in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                guard state != .playing else {
+                    self.isChanging = false
+                    return
+                }
+                self.chosen = now
+                Task { @MainActor in
+                    web.configuration.userContentController.removeAllContentRuleLists()
+                    self.isBlocking = false
+                    if #available(iOS 18.4, *), let host = self.host as? ExtensionHost { host.unload() }
+                    async let ads: Void = self.blockAds(on: web)
+                    async let extensions: Void = self.load(on: web)
+                    _ = await (ads, extensions)
+                    Place.log("extensions: changed while it was open")
+                    self.isChanging = false
+                    reload()
+                }
+            }
         }
     }
 
@@ -115,6 +151,32 @@ final class SiteExtensions {
     }
 }
 
+/// Opens once everything it waits for came, or when it is told to.
+@MainActor
+private final class Gate {
+    private var missing: Int
+    private var isOpen = false
+    private var waiting: CheckedContinuation<Void, Never>?
+
+    init(_ count: Int) { missing = count }
+
+    func came() {
+        missing -= 1
+        if missing <= 0 { open() }
+    }
+
+    func open() {
+        isOpen = true
+        waiting?.resume()
+        waiting = nil
+    }
+
+    func wait() async {
+        if isOpen { return }
+        await withCheckedContinuation { waiting = $0 }
+    }
+}
+
 /// For an extension this website is a browser with one window and one tab.
 @available(iOS 18.4, *)
 @MainActor
@@ -124,6 +186,7 @@ final class ExtensionHost: NSObject, WKWebExtensionControllerDelegate, WKWebExte
     private let present: (UIViewController) -> Void
     private var loaded: [WKWebExtensionContext] = []
     private var isTold = false
+    private var isOpen = false
 
     init(present: @escaping (UIViewController) -> Void) {
         self.present = present
@@ -153,14 +216,26 @@ final class ExtensionHost: NSObject, WKWebExtensionControllerDelegate, WKWebExte
                 Place.log("extension \(item.name) \(item.version): not started: \(error.localizedDescription)")
             }
         }
-        controller.didOpenWindow(self)
-        controller.didOpenTab(self)
-        controller.didActivateTab(self, previousActiveTab: nil)
-        controller.didFocusWindow(self)
-        // ready before the page is: a page that spoke to it earlier could go without an answer
-        for context in loaded {
-            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in context.loadBackgroundContent { _ in done.resume() } }
+        if !isOpen {
+            isOpen = true
+            controller.didOpenWindow(self)
+            controller.didOpenTab(self)
+            controller.didActivateTab(self, previousActiveTab: nil)
+            controller.didFocusWindow(self)
         }
+        // ready before the page is: a page that spoke to it earlier could go without an answer. All at once, and a slow one
+        // doesn't hold the page up for more than a second
+        guard !loaded.isEmpty else { return }
+        let gate = Gate(loaded.count)
+        for context in loaded { context.loadBackgroundContent { _ in MainActor.assumeIsolated { gate.came() } } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { gate.open() } }
+        await gate.wait()
+    }
+
+    func unload() {
+        for context in loaded { try? controller.unload(context) }
+        loaded = []
+        isTold = false
     }
 
     /// For the log, once for each start: whether they reach the page, and what iOS had against them.

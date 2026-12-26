@@ -480,7 +480,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1. Tap Put on the Home Screen, then Allow, then close that page.\n2. Tap Open Settings to finish, then Profile Downloaded at the top.\n3. Tap Install.\n\niOS says Not Signed because Tandem made it on this iPhone. It holds only these icons."
+            "value" : "1. Tap Put on the Home Screen, then Allow, then Close, then Done.\n2. Settings opens by itself: tap Profile Downloaded at the top, then Install.\n\niOS says Not Signed because Tandem made it on this iPhone. It holds only these icons."
           }
         }
       }
@@ -601,7 +601,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For this website only. Changes count once it is closed and opened again."
+            "value" : "For this website only. An open website loads its page again with the change."
           }
         }
       }

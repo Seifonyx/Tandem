@@ -19,6 +19,23 @@ struct Place {
     private static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("TandemWebsite", isDirectory: true)
     private static let file = folder.appendingPathComponent("place.plist")
+    /// What the page looked like there. Shown while it loads again.
+    private static let pictureFile = folder.appendingPathComponent("place.jpg")
+
+    @MainActor static func picture() -> UIImage? {
+        guard let data = try? Data(contentsOf: pictureFile), let picture = UIImage(data: data, scale: UIScreen.main.scale),
+              // taken with the phone on its side it doesn't fit upright
+              abs(picture.size.width - UIScreen.main.bounds.width) < 1 else { return nil }
+        return picture
+    }
+
+    static func keep(_ picture: UIImage) {
+        DispatchQueue.global(qos: .utility).async {
+            guard let data = picture.jpegData(compressionQuality: 0.6) else { return }
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try? data.write(to: pictureFile, options: .atomic)
+        }
+    }
 
     static func load(start: URL) -> Place? {
         guard let data = try? Data(contentsOf: file),

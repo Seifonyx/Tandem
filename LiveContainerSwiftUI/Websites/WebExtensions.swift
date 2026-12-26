@@ -60,7 +60,7 @@ final class WebExtensions: ObservableObject {
                 WebExtensions.shared.share()
             }
         }
-        // an open website keeps what it has until it is closed
+        // a newer list or extension waits until the website is closed
         NotificationCenter.default.addObserver(forName: Notification.Name("TDAppEnded"), object: nil, queue: .main) { _ in
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
@@ -240,28 +240,31 @@ final class WebExtensions: ObservableObject {
 
     // MARK: giving each website its own
 
-    /// Puts what is on for a website into its app. Only what changed is written, and never into one that is open.
+    /// Puts what is on for a website into its app. Only what changed is written. One that is open only gets
+    /// what the person turned on or off, and loads its page again with it (SiteExtensions.look).
     func share() {
         guard !isSharing else {
             isSharingAgain = true
             return
         }
         let ads = adsVersion
-        let work = DataManager.shared.model.apps.filter { Websites.isWebsite($0) && !UpdateManager.shared.isRunning($0) }.map { app -> (URL, ExtensionRules.Chosen) in
+        let work = DataManager.shared.model.apps.filter(Websites.isWebsite).map { app -> (URL, ExtensionRules.Chosen, Bool) in
             let id: String = app.appInfo.relativeBundlePath
             let items = Self.canRun ? list.filter { isOn($0.id, for: id) } : []
             return (URL(fileURLWithPath: app.appInfo.bundlePath()!).appendingPathComponent(ExtensionRules.place, isDirectory: true),
                     ExtensionRules.Chosen(ads: isOn(Self.ads, for: id) ? ads : nil,
-                                          items: items.map { .init(id: $0.id, name: $0.name, version: $0.version) }))
+                                          items: items.map { .init(id: $0.id, name: $0.name, version: $0.version) }),
+                    UpdateManager.shared.isRunning(app))
         }
         guard !work.isEmpty else { return }
         isSharing = true
         let folder = folder
         Task { @MainActor in
             let done = await Task.detached { () -> [String] in
-                work.compactMap { place, chosen in
+                work.compactMap { place, chosen, isOpen in
                     do {
-                        return try Self.fill(place, with: chosen, from: folder) ? "\(place.deletingLastPathComponent().lastPathComponent): ads \(chosen.ads ?? "off"), \(chosen.items.count) extensions" : nil
+                        return try Self.fill(place, with: chosen, from: folder, isOpen: isOpen)
+                            ? "\(place.deletingLastPathComponent().lastPathComponent): ads \(chosen.ads ?? "off"), \(chosen.items.count) extensions\(isOpen ? ", while it is open" : "")" : nil
                     } catch {
                         return "\(place.deletingLastPathComponent().lastPathComponent) got nothing: \(error.localizedDescription)"
                     }
@@ -276,11 +279,12 @@ final class WebExtensions: ObservableObject {
         }
     }
 
-    nonisolated private static func fill(_ place: URL, with chosen: ExtensionRules.Chosen, from folder: URL) throws -> Bool {
+    nonisolated private static func fill(_ place: URL, with chosen: ExtensionRules.Chosen, from folder: URL, isOpen: Bool) throws -> Bool {
         let fm = FileManager.default
         let file = place.appendingPathComponent(ExtensionRules.chosen)
         let before = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(ExtensionRules.Chosen.self, from: $0) }
         guard before != chosen else { return false }
+        if isOpen, (before ?? .init(ads: nil, items: [])).isSameChoice(as: chosen) { return false }
         // made beside it and then swapped: a website never opens with half of it
         let new = place.deletingLastPathComponent().appendingPathComponent(ExtensionRules.place + ".new", isDirectory: true)
         try? fm.removeItem(at: new)
