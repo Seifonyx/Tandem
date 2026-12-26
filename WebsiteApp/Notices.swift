@@ -13,6 +13,8 @@ final class Notice: UIVisualEffectView {
     private var isStaying = false
     private var isGoing = false
     private var hiding: DispatchWorkItem?
+    /// The tests ask for longer: a busy Mac can need more than this to reach the button.
+    private let seconds = ProcessInfo.processInfo.environment["TDWebsiteNotice"].flatMap(Double.init) ?? 6
 
     init() {
         super.init(effect: UIBlurEffect(style: .systemThickMaterialDark))
@@ -56,7 +58,7 @@ final class Notice: UIVisualEffectView {
         guard !stays else { return }
         let work = DispatchWorkItem { [weak self] in self?.hide() }
         hiding = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
     func endStaying() {

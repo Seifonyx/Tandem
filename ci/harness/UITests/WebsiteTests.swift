@@ -8,6 +8,8 @@ final class WebsiteTests: XCTestCase {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication(bundleIdentifier: "io.github.seifonyx.tandem.site")
+        // a message goes after 6 seconds, and a busy Mac can need longer than that to tap it
+        app.launchEnvironment["TDWebsiteNotice"] = "30"
     }
 
     override func tearDown() { app.terminate() }

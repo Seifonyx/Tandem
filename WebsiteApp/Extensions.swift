@@ -38,7 +38,8 @@ final class SiteExtensions {
         self.host = host
     }
 
-    /// Everything that is ready within 3 seconds is there from the first page on, the rest joins when it is.
+    /// The page comes once everything is ready. What takes longer than 3 seconds, or 5 with an extension, joins when it is:
+    /// a page that spoke to an extension before that got no answer, so it is worth the wait.
     func start(on web: WKWebView, then go: @escaping () -> Void) {
         var isGone = false
         let leave = {
@@ -48,12 +49,14 @@ final class SiteExtensions {
         }
         guard chosen.ads != nil || !chosen.items.isEmpty else { return leave() }
         let began = Date()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { leave() }
+        let longest: TimeInterval = chosen.items.isEmpty ? 3 : 5
+        DispatchQueue.main.asyncAfter(deadline: .now() + longest) { leave() }
         Task { @MainActor in
             async let ads: Void = blockAds(on: web)
             async let extensions: Void = load(on: web)
             _ = await (ads, extensions)
-            Place.log("extensions: ready after \(String(format: "%.1f", Date().timeIntervalSince(began))) s")
+            let took = Date().timeIntervalSince(began)
+            Place.log("extensions: ready after \(String(format: "%.1f", took)) s" + (took > longest ? ", the page didn't wait for them" : ""))
             leave()
         }
     }
@@ -223,12 +226,12 @@ final class ExtensionHost: NSObject, WKWebExtensionControllerDelegate, WKWebExte
             controller.didActivateTab(self, previousActiveTab: nil)
             controller.didFocusWindow(self)
         }
-        // ready before the page is: a page that spoke to it earlier could go without an answer. All at once, and a slow one
-        // doesn't hold the page up for more than a second
+        // ready before the page is: a page that spoke to it earlier goes without an answer. All at once. How long the page
+        // waits is up to start; this only ends it for one that never says anything
         guard !loaded.isEmpty else { return }
         let gate = Gate(loaded.count)
         for context in loaded { context.loadBackgroundContent { _ in MainActor.assumeIsolated { gate.came() } } }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { gate.open() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { MainActor.assumeIsolated { gate.open() } }
         await gate.wait()
     }
 
