@@ -17,6 +17,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "4.0.6",
+          "buildVersion": "4.0.6",
+          "date": "2026-12-26T13:16:16Z",
+          "localizedDescription": "• Websites: ads are blocked, in every website you added. Turn it off for one website in its settings.\n• Websites: add browser extensions such as Dark Reader or uBlock Origin Lite, from a link or a file. They update by themselves.\n• Pull a website's page down for the buttons of its extensions, or to load it once without the ad blocker.\n• Add to Home Screen puts all the apps you tick on the Home Screen at once, with their names and icons. No photo and no shortcut any more.\n• A new widget, Apps in Tandem, shows all your apps by itself. New ones appear in it without doing anything.\n\nBuild 940",
+          "downloadURL": "https://github.com/Seifonyx/Tandem/releases/download/v4.0.6/Tandem.ipa",
+          "size": 3824566,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "4.0.5",
           "buildVersion": "4.0.5",
           "date": "2026-12-26T10:32:55Z",
