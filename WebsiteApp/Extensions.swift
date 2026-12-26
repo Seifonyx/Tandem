@@ -167,7 +167,7 @@ final class ExtensionHost: NSObject, WKWebExtensionControllerDelegate, WKWebExte
             Place.log("extension \(name): may read this page \(context.hasAccess(to: page)), has something for it \(context.hasInjectedContent(for: page)), missing here: \((context.unsupportedAPIs ?? []).sorted().joined(separator: " "))")
             context.loadBackgroundContent { error in
                 let errors = [error].compactMap { $0 } + context.errors
-                Place.log("extension \(name): background \(errors.isEmpty ? "runs" : errors.map { "\($0)" }.joined(separator: "; ").prefix(500).description)")
+                Place.log("extension \(name): background \(errors.isEmpty ? "runs" : errors.map(\.localizedDescription).joined(separator: "; ").prefix(500).description)")
             }
         }
     }

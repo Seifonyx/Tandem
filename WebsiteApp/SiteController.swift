@@ -311,7 +311,8 @@ final class SiteController: UIViewController {
 
     private func showOver(_ screen: UIViewController) {
         // on an iPad these point at something
-        screen.popoverPresentationController?.sourceView = notice
+        screen.popoverPresentationController?.sourceView = view
+        screen.popoverPresentationController?.sourceRect = notice.frame
         var top: UIViewController = self
         while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
         top.present(screen, animated: true)

@@ -1,3 +1,3 @@
-{"manifest_version": 3, "name": "Test extension", "version": "1.0", "permissions": ["storage", "tabs"], "host_permissions": ["<all_urls>"],
+{"manifest_version": 3, "name": "Test extension", "version": "1.0", "description": "For the tests", "permissions": ["storage", "tabs"], "host_permissions": ["<all_urls>"],
  "background": {"service_worker": "background.js"}, "action": {"default_popup": "popup.html"},
  "content_scripts": [{"matches": ["<all_urls>"], "js": ["page.js"]}]}

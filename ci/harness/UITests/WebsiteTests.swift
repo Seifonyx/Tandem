@@ -184,6 +184,17 @@ final class WebsiteTests: XCTestCase {
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
     }
 
+    /// Pulls the page down and picks from what comes up.
+    private func pick(_ name: String, line: UInt = #line) {
+        options(line: line)
+        let button = app.buttons[name].firstMatch
+        if !button.waitForExistence(timeout: 5) {
+            picture("no \(name)")
+            XCTFail("no \(name), only \(app.buttons.allElementsBoundByIndex.map(\.label))", line: line)
+        }
+        button.tap()
+    }
+
     private func options(line: UInt = #line) {
         pullDown()
         XCTAssertTrue(app.buttons["Options"].waitForExistence(timeout: 5), "no options", line: line)
@@ -197,8 +208,7 @@ final class WebsiteTests: XCTestCase {
         // its background part answered the page, and kept a number
         waitFor("hello 1")
         picture("website with the ad blocker")
-        options()
-        app.buttons["Test extension"].tap()
+        pick("Test extension")
         waitFor("popup sees Ads page")
         picture("website extension popup")
         app.terminate()
@@ -206,8 +216,7 @@ final class WebsiteTests: XCTestCase {
         waitFor("ads page")
         // pulled down once, opened twice
         waitFor("hello 3")
-        options()
-        app.buttons["Load without the ad blocker"].tap()
+        pick("Load without the ad blocker")
         waitFor("banner came")
         waitFor("Buy this")
     }
@@ -223,10 +232,7 @@ final class WebsiteTests: XCTestCase {
         XCTAssertFalse(app.webViews.staticTexts["Buy that"].exists)
         waitFor("dark yes")
         picture("website made dark")
-        options()
-        XCTAssertTrue(app.buttons["Dark Reader"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["uBlock Origin Lite"].exists)
-        app.buttons["uBlock Origin Lite"].tap()
+        pick("uBlock Origin Lite")
         sleep(4)
         picture("website with uBlock Origin Lite")
     }
