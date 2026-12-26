@@ -1,0 +1,20 @@
+# Builds and tests Tandem on Codemagic's free Mac (250 minutes a month), for when GitHub Actions can't.
+# Started by hand only: there is no "triggering", so a push never uses minutes. AGENTS.md, "Build, test and release".
+workflows:
+  tandem:
+    name: Build and test
+    instance_type: mac_mini_m2
+    max_build_duration: 50
+    environment:
+      xcode: 26.6
+      vars:
+        CM_CLONE_UNSHALLOW: "true" # the build number is the number of commits
+    cache:
+      cache_paths:
+        - $HOME/.cache/xcodegen-2.49.0
+    scripts:
+      - name: Build and test
+        script: bash ci/codemagic.sh
+    artifacts:
+      - build/out/Tandem.ipa
+      - build/out/results.zip
