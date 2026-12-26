@@ -97,6 +97,11 @@ final class SiteExtensions {
         await host.load(chosen.items, from: folder, on: web)
     }
 
+    func arrived() {
+        guard #available(iOS 18.4, *), let host = host as? ExtensionHost else { return }
+        host.arrived()
+    }
+
     /// The extensions that have something to show: a name, and what opens it.
     var buttons: [(name: String, open: () -> Void)] {
         guard #available(iOS 18.4, *), let host = host as? ExtensionHost else { return [] }
@@ -117,6 +122,7 @@ final class ExtensionHost: NSObject, WKWebExtensionControllerDelegate, WKWebExte
     private weak var web: WKWebView?
     private let present: (UIViewController) -> Void
     private var loaded: [WKWebExtensionContext] = []
+    private var isTold = false
 
     init(present: @escaping (UIViewController) -> Void) {
         self.present = present
@@ -148,6 +154,20 @@ final class ExtensionHost: NSObject, WKWebExtensionControllerDelegate, WKWebExte
         controller.didOpenTab(self)
         controller.didActivateTab(self, previousActiveTab: nil)
         controller.didFocusWindow(self)
+    }
+
+    /// For the log, once for each start: whether they reach the page, and what iOS had against them.
+    func arrived() {
+        guard !isTold, let page = web?.url, !loaded.isEmpty else { return }
+        isTold = true
+        for context in loaded {
+            let name = context.webExtension.displayName ?? "?"
+            Place.log("extension \(name): may read this page \(context.hasAccess(to: page)), has something for it \(context.hasInjectedContent(for: page)), missing here: \((context.unsupportedAPIs ?? []).sorted().joined(separator: " "))")
+            context.loadBackgroundContent { error in
+                let errors = [error].compactMap { $0 } + context.errors
+                Place.log("extension \(name): background \(errors.isEmpty ? "runs" : errors.map { "\($0)" }.joined(separator: "; ").prefix(500).description)")
+            }
+        }
     }
 
     func pageChanged() { controller.didChangeTabProperties([.URL, .title, .loading], for: self) }

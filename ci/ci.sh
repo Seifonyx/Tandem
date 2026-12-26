@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds Tandem and tests it on one Mac.
 #     bash ci/ci.sh yes   the rules, the iPhone build (Tandem.ipa) and the switching itself on a simulator
+#     bash ci/ci.sh sites the rules and the website app on a simulator only, to find out why a test of it fails
 #     bash ci/ci.sh no    the rules and the iPhone build (tested already, or [quick])
 # Each check prints "<name> checks: X of Y right -- PASS" (or FAIL); those lines, and any build errors, go to
 # build/out/results/summary.txt. Exits 1 if anything failed.
@@ -54,6 +55,7 @@ for f in files:
     if f in seen and os.path.isfile(f): os.utime(f, (seen[f], seen[f]))'
 
 # 3. The iPhone build, the way LiveContainer makes its own .ipa.
+if [ "$MODE" != sites ]; then
 step "iPhone build"
 t0=$(date +%s)
 PB=/usr/libexec/PlistBuddy
@@ -98,6 +100,9 @@ else
 fi
 rm -rf build/Tandem.xcarchive build/pack
 [ "$MODE" = yes ] || finish
+else
+    say "only the websites were tried: nothing here may be published"
+fi
 
 # 4. The switching on a simulator: Tandem's own code, moved by real drags and taps.
 step "harness project"
@@ -142,7 +147,8 @@ trap 'kill $SERVER 2>/dev/null' EXIT
 
 step "switching on a simulator"
 rm -rf "$RES/tests.xcresult"
-limit 1200 xcodebuild test-without-building -xctestrun "$(ls build/sim/Build/Products/*.xctestrun | head -1)" -destination "id=$SIM" \
+only=; [ "$MODE" = sites ] && only=-only-testing:StageHarnessUITests/WebsiteTests
+limit 1200 xcodebuild test-without-building $only -xctestrun "$(ls build/sim/Build/Products/*.xctestrun | head -1)" -destination "id=$SIM" \
     -resultBundlePath "$RES/tests.xcresult" -parallel-testing-enabled NO -test-timeouts-enabled YES \
     -default-test-execution-time-allowance 90 -maximum-test-execution-time-allowance 120 \
     -collect-test-diagnostics never > "$RES/uitest-log.txt" 2>&1 < /dev/null
@@ -152,7 +158,14 @@ if [ "$passed" -gt 0 ] && [ "$wrong" = 0 ] && grep -q "TEST EXECUTE SUCCEEDED" "
 say "switching on a simulator checks: $passed of $((passed + wrong)) right -- $verdict"
 grep -E "^Test Case .* (passed|failed)" "$RES/uitest-log.txt" | sed -E "s/^Test Case '-\[[A-Za-z]+\.?[A-Za-z]* ([A-Za-z0-9_]+)\]' /  \1 /" >> "$RES/summary.txt"
 grep -E "error: " "$RES/uitest-log.txt" | awk '!seen[$0]++' | cut -c1-400 | head -30 >> "$RES/summary.txt"
-[ $verdict = PASS ] || tail -25 "$RES/uitest-log.txt"
+# what the website app wrote down itself, and what WebKit says about extensions
+cp "$(xcrun simctl get_app_container "$SIM" io.github.seifonyx.tandem.site data)/Library/Application Support/TandemWebsite/log.txt" "$RES/website-log.txt" 2>/dev/null
+limit 60 xcrun simctl spawn "$SIM" log show --last 12m --style compact --predicate 'subsystem == "com.apple.WebKit" AND category == "Extensions"' > "$RES/webkit-extensions.txt" 2>&1
+if [ $verdict != PASS ]; then
+    tail -25 "$RES/uitest-log.txt"
+    echo "--- the website app's log"; grep -E "extension|ad blocker" "$RES/website-log.txt" | cut -c1-900 | tail -40
+    echo "--- WebKit about extensions"; cut -c1-400 "$RES/webkit-extensions.txt" | grep -v "^Filtering" | tail -50
+fi
 # the pictures the tests took
 limit 60 xcrun xcresulttool export attachments --path "$RES/tests.xcresult" --output-path "$OUT/shots" >/dev/null 2>&1
 rm -rf "$RES/tests.xcresult"

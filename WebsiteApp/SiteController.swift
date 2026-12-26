@@ -416,6 +416,7 @@ extension SiteController: WKNavigationDelegate {
         webView.scrollView.refreshControl?.endRefreshing()
         arrived()
         keepPlace()
+        extensions.arrived()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }

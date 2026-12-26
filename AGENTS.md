@@ -116,7 +116,7 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - GitHub has refused Tandem's Actions since 26 December 2026 ("Actions has been disabled for this repository"). Until that ends,
   Codemagic builds it: `codemagic.yaml` runs `ci/codemagic.sh`, which is `ci/ci.sh` without the check runs. Started by hand on
   codemagic.io (250 free minutes a month, billing stays off); its log ends with the PASS/FAIL lines, and `Tandem.ipa` and
-  `results.zip` are its artifacts. It has no GitHub token, so it publishes nothing.
+  `results.zip` are its artifacts. `[sites]` in the last commit's message tries only the website app, for finding a fault cheaply. It has no GitHub token, so it publishes nothing.
 - Tests: `ci/tests/main.swift` (rules) and `ci/harness` (the real Stage code over stand-in apps, driven by touches).
   An app really running inside Tandem can only be tested on the phone.
 - Why an app ended on the phone: `pymobiledevice3 crash ls --mobdev2`, then the `LiveProcess-….ips` of that minute.

@@ -7,10 +7,12 @@ cd "$(dirname "$0")/.."
 git submodule update -q --init --recursive || { echo "could not fetch the submodules"; exit 1; }
 export BUILD_NO=$(git rev-list --count HEAD)
 echo "Tandem $(sh ci/version.sh) build $BUILD_NO at $(git rev-parse HEAD)"
+# "[sites]" in the last commit's message: the website app only, which takes a third of the minutes
+case "$(git log -1 --format=%s)" in *"[sites]"*) MODE=sites ;; *) MODE=yes ;; esac
 xcodebuild -version; sw_vers -productVersion; sysctl -n hw.ncpu hw.memsize
 
 # each line with its time (UTC). 40 minutes at most, so a hang still ends with its log and leaves free minutes.
-perl -e 'alarm shift; exec @ARGV or exit 127' 2400 bash ci/ci.sh yes 2>&1 | perl -MPOSIX -pe '$| = 1; print strftime("%H:%M:%S ", gmtime)'
+perl -e 'alarm shift; exec @ARGV or exit 127' 2400 bash ci/ci.sh "$MODE" 2>&1 | perl -MPOSIX -pe '$| = 1; print strftime("%H:%M:%S ", gmtime)'
 st=${PIPESTATUS[0]}
 du -sh build/device build/sim 2>/dev/null
 mkdir -p build/out/results
