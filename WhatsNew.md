@@ -7,6 +7,7 @@ The top heading is the version the next build ships as (ci/version.sh). One line
 - Websites: only a link you really tapped opens Safari.
 - Websites: a white logo on nothing got a white icon. It now gets the site's own dark background.
 - Websites: players start when you tap play, also when the player comes from another site.
+- Websites: a full screen video stays when you turn the phone on its side. It went black.
 - Websites: no white flash while a dark site opens, and no loading bar while only a part of the page loads.
 - Websites you added get what is new by themselves, and keep their place and sign-ins.
 

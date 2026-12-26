@@ -150,10 +150,17 @@ final class WebsiteTests: XCTestCase {
         sleep(2)
         picture("website full screen on its side")
         waitFor("is full")
-        XCUIDevice.shared.orientation = .portrait
-        sleep(1)
         app.webViews.buttons["Full"].tap()
         waitFor("not full")
+        waitFor("watch page")
+        // the page has its place back, on its side and upright
+        sleep(2)
+        picture("website after full screen on its side")
+        XCTAssertEqual(app.webViews.firstMatch.frame.width, app.frame.width, accuracy: 1)
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        picture("website after full screen")
+        XCTAssertEqual(app.webViews.firstMatch.frame.width, app.frame.width, accuracy: 1)
         waitFor("watch page")
         waitFor("still playing")
     }

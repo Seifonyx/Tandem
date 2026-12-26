@@ -6,10 +6,20 @@
 import UIKit
 import WebKit
 
+/// Holds the page. A player that fills the screen takes the whole web view to a window of WebKit's own, and leaves something
+/// in its place. Constraints on the web view don't survive that: turned on its side it was gone, and back it kept the old size.
+private final class PageHolder: UIView {
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        subviews.forEach { $0.frame = bounds }
+    }
+}
+
 final class SiteController: UIViewController {
     private let start: URL
     private let name: String
     private lazy var web = makeWeb()
+    private let holder = PageHolder()
     private let progress = UIProgressView(progressViewStyle: .bar)
     private let notice = Notice()
     private let trouble = Trouble()
@@ -74,16 +84,18 @@ final class SiteController: UIViewController {
         let place = Place.load(start: start)
         paint(UIColor(parts: place?.color) ?? color ?? .systemBackground)
 
-        for part in [web, progress, trouble, notice] as [UIView] {
+        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        holder.addSubview(web)
+        for part in [holder, progress, trouble, notice] as [UIView] {
             part.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(part)
         }
         let safe = view.safeAreaLayoutGuide
         NSLayoutConstraint.activate([
-            web.topAnchor.constraint(equalTo: safe.topAnchor),
-            web.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            web.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            web.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            holder.topAnchor.constraint(equalTo: safe.topAnchor),
+            holder.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            holder.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            holder.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             progress.topAnchor.constraint(equalTo: safe.topAnchor),
             progress.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             progress.trailingAnchor.constraint(equalTo: view.trailingAnchor),

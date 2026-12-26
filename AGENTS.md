@@ -69,6 +69,8 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - `Eyes.swift` runs in every page and frame, in a world of its own: which link a finger tapped (an advertisement's click looks
   the same to WebKit), and what a player does, for the website's log.txt.
 - A see-through icon gets the site's own colour behind it, or whatever it can be seen on (`SiteRules.backdrop`).
+- The web view sits in `PageHolder` without constraints: full screen moves it to WebKit's own window, where they are lost and the
+  video was gone once the phone was turned (seen on the simulator, 26 December 2026).
 - Nothing in it is made for one particular site, and advertisements in a page stay.
 
 ## Widgets (WidgetShared, TandemWidget, LiveContainerSwiftUI/Widgets, TweakLoader/TDWidgetFeed.m)
