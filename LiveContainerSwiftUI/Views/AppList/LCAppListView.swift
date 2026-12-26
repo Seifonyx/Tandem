@@ -615,6 +615,12 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             guard let template = Websites.template else { throw "td.website.missing".loc }
             try await installIpaFile(template) { try Websites.fill($0, with: site) }
             TandemLog.write("website: added \(SiteRules.bundleID(for: site.url))")
+            guard UserDefaults.standard.object(forKey: AddWebsiteView.homeKey) as? Bool ?? true, !errorShow else { return }
+            // the list gets it a moment later
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            let newest = sharedModel.apps.filter { $0.bundleIdentifier == SiteRules.bundleID(for: site.url) }
+                .max { ($0.appInfo.installationDate ?? .distantPast) < ($1.appInfo.installationDate ?? .distantPast) }
+            if let newest { openNavigationView(view: AnyView(HomeScreenView(adding: newest.appInfo.relativeBundlePath))) }
         } catch {
             TandemLog.write("website: not added: \(error.localizedDescription)")
             errorInfo = error.localizedDescription

@@ -165,6 +165,66 @@ final class WebsiteTests: XCTestCase {
         waitFor("still playing")
     }
 
+    /// What Tandem leaves in a website's app: a copy of a folder with extensions, and which of them are on.
+    private func give(_ folder: String, ads: Bool, _ items: [(id: String, name: String)]) throws {
+        let project = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let from = project.appendingPathComponent(folder), to = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: from.appendingPathComponent("ads.json").path), "not downloaded")
+        try FileManager.default.copyItem(at: from, to: to)
+        var set: [String: Any] = ["items": items.map { ["id": $0.id, "name": $0.name, "version": "1"] }]
+        if ads { set["ads"] = "1" }
+        try JSONSerialization.data(withJSONObject: set).write(to: to.appendingPathComponent("set.json"))
+        app.launchEnvironment["TDWebsiteExtensions"] = to.path
+        open("http://localhost:8765/ads.html?t=\(UUID().uuidString)")
+        waitFor("ads page")
+    }
+
+    private func pullDown() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+    }
+
+    private func options(line: UInt = #line) {
+        pullDown()
+        XCTAssertTrue(app.buttons["Options"].waitForExistence(timeout: 5), "no options", line: line)
+        app.buttons["Options"].tap()
+    }
+
+    func testAdsStayOutAndAnExtensionWorks() throws {
+        try give("ci/harness/Site/extensions", ads: true, [("test extension", "Test extension")])
+        waitFor("banner blocked")
+        XCTAssertFalse(app.webViews.staticTexts["Buy this"].exists)
+        // its background part answered the page, and kept a number
+        waitFor("hello 1")
+        picture("website with the ad blocker")
+        options()
+        app.buttons["Test extension"].tap()
+        waitFor("popup sees Ads page")
+        picture("website extension popup")
+        app.terminate()
+        app.launch()
+        waitFor("ads page")
+        // pulled down once, opened twice
+        waitFor("hello 3")
+        options()
+        app.buttons["Load without the ad blocker"].tap()
+        waitFor("banner came")
+        waitFor("Buy this")
+    }
+
+    func testTheSuggestedExtensionsWork() throws {
+        try give("build/extensions", ads: true, [("github:darkreader/darkreader", "Dark Reader"), ("github:uBlockOrigin/uBOL-home", "uBlock Origin Lite")])
+        waitFor("dark yes")
+        XCTAssertFalse(app.webViews.staticTexts["Buy that"].exists)
+        picture("website made dark")
+        options()
+        XCTAssertTrue(app.buttons["Dark Reader"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["uBlock Origin Lite"].exists)
+        app.buttons["uBlock Origin Lite"].tap()
+        sleep(4)
+        picture("website with uBlock Origin Lite")
+    }
+
     func testASiteThatCannotBeReachedSaysSo() {
         open("http://localhost:8799/index.html")
         XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 20))

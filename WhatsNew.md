@@ -2,6 +2,13 @@
 
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
+## 4.0.6
+- Websites: ads are blocked, in every website you added. Turn it off for one website in its settings.
+- Websites: add browser extensions such as Dark Reader or uBlock Origin Lite, from a link or a file. They update by themselves.
+- Pull a website's page down for the buttons of its extensions, or to load it once without the ad blocker.
+- Add to Home Screen puts all the apps you tick on the Home Screen at once, with their names and icons. No photo and no shortcut any more.
+- A new widget, Apps in Tandem, shows all your apps by itself. New ones appear in it without doing anything.
+
 ## 4.0.5
 - Websites: advertisements that open windows no longer ask you anything, and no longer take the tap you made.
 - Websites: only a link you really tapped opens Safari.

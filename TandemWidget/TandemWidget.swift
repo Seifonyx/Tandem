@@ -12,7 +12,10 @@ import WidgetKit
 
 @main
 struct TandemWidgets: WidgetBundle {
-    var body: some Widget { TandemAppWidget() }
+    var body: some Widget {
+        TandemAppWidget()
+        TandemAppsWidget()
+    }
 }
 
 struct TandemAppWidget: Widget {
@@ -179,5 +182,64 @@ struct EntryView: View {
             return AnyView(Button(intent: TellAppIntent(app: app.id, what: what)) { label }.buttonStyle(.plain))
         }
         return AnyView(Link(destination: item.action.link(app)) { label })
+    }
+}
+
+// MARK: - all apps
+
+/// Icons of the apps in Tandem. A new app is there by itself.
+struct TandemAppsWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: WidgetPlace.allKind, intent: ChooseAppsIntent.self, provider: AppsProvider()) { entry in
+            AppsEntryView(entry: entry).containerBackground(.fill.tertiary, for: .widget)
+        }
+        .configurationDisplayName("Apps in Tandem")
+        .description("Every app in Tandem, one tap away. New ones appear by themselves.")
+        .supportedFamilies([.systemMedium, .systemLarge])
+    }
+}
+
+struct ChooseAppsIntent: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Choose apps"
+    static let description: IntentDescription = "Leave it empty for every app."
+
+    @Parameter(title: "Only these apps") var apps: [TandemApp]?
+}
+
+struct AppsEntry: TimelineEntry {
+    var date: Date
+    var items: [AppGridView.Item]
+}
+
+struct AppsProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> AppsEntry { AppsEntry(date: Date(), items: []) }
+    func snapshot(for configuration: ChooseAppsIntent, in context: Context) async -> AppsEntry { entry(configuration, context.family) }
+    func timeline(for configuration: ChooseAppsIntent, in context: Context) async -> Timeline<AppsEntry> {
+        // Tandem draws it anew when an app comes or goes
+        Timeline(entries: [entry(configuration, context.family)], policy: .after(Date().addingTimeInterval(6 * 3600)))
+    }
+
+    private func entry(_ configuration: ChooseAppsIntent, _ family: WidgetFamily) -> AppsEntry {
+        guard let shared else { return AppsEntry(date: Date(), items: []) }
+        let apps = WidgetRules.shown(allApps(), chosen: configuration.apps?.map(\.id) ?? [], places: AppsEntryView.rows(family) * AppGridView.columns)
+        return AppsEntry(date: Date(), items: apps.map { app in
+            let icon = WidgetPlace.folder(of: app.id, in: shared).flatMap { UIImage(contentsOfFile: $0.appendingPathComponent(WidgetPlace.icon).path) }
+            return AppGridView.Item(id: app.id, name: app.name, icon: icon, link: WidgetAction.open.link(app))
+        })
+    }
+}
+
+struct AppsEntryView: View {
+    let entry: AppsEntry
+    @Environment(\.widgetFamily) private var family
+
+    static func rows(_ family: WidgetFamily) -> Int { family == .systemLarge ? 4 : 2 }
+
+    var body: some View {
+        if entry.items.isEmpty {
+            Text("Apps you add to Tandem appear here").font(.footnote).foregroundStyle(.secondary)
+        } else {
+            AppGridView(items: entry.items, rows: Self.rows(family))
+        }
     }
 }

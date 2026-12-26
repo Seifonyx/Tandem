@@ -29,6 +29,8 @@ final class WidgetTests: XCTestCase {
         app.buttons["Own button"].firstMatch.tap()
         picture("widgets 2")
         app.swipeUp()
+        app.swipeUp()
+        XCTAssertTrue(app.descendants(matching: .any)["App 6"].firstMatch.exists)
         picture("widgets 3")
         app.swipeDown(velocity: .fast)
         app.swipeDown(velocity: .fast)

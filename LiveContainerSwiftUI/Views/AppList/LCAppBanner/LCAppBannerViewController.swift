@@ -174,9 +174,15 @@ final class LCAppBannerViewController: UIViewController, UIContextMenuInteractio
             })
         }
 
+        if !appInfo.isHidden {
+            sectionChildren.append(UIAction(title: "lc.appBanner.addToHomeScreen".loc, image: UIImage(systemName: "plus.app")) { [weak self] _ in
+                guard let self else { return }
+                self.delegate.openNavigationView(view: AnyView(HomeScreenView(adding: self.configuration.model.appInfo.relativeBundlePath)))
+            })
+        }
         let addToHomeScreenMenu = UIMenu(
-            title: "lc.appBanner.addToHomeScreen".loc,
-            image: UIImage(systemName: "plus.app"),
+            title: "td.home.other".loc,
+            image: UIImage(systemName: "ellipsis"),
             children: [
                 UIAction(title: "lc.appBanner.copyLaunchUrl".loc, image: UIImage(systemName: "link")) { [weak self] _ in
                     self?.copyLaunchUrl()

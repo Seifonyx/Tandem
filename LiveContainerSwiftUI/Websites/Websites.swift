@@ -153,7 +153,9 @@ enum Websites {
 
 /// Paste a link, see what it will be called and look like, add it.
 struct AddWebsiteView: View {
+    static let homeKey = "TDWebsiteToHomeScreen"
     let onAdd: (Website) -> Void
+    @AppStorage(homeKey) private var toHomeScreen = true
     @Environment(\.dismiss) private var dismiss
     @State private var address = ""
     @State private var site: Website?
@@ -191,6 +193,7 @@ struct AddWebsiteView: View {
                                 .font(.headline)
                         }
                         .padding(.vertical, 4)
+                        Toggle("td.website.home".loc, isOn: $toHomeScreen)
                     } footer: {
                         Text("td.website.nameAbout".loc)
                     }

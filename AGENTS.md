@@ -71,7 +71,18 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - A see-through icon gets the site's own colour behind it, or whatever it can be seen on (`SiteRules.backdrop`).
 - The web view sits in `PageHolder` without constraints: full screen moves it to WebKit's own window, where they are lost and the
   video was gone once the phone was turned (seen on the simulator, 26 December 2026).
-- Nothing in it is made for one particular site, and advertisements in a page stay.
+- Nothing in it is made for one particular site.
+- `WebExtensions.swift` (Tandem) keeps the ad list and the extensions in `Documents/Tandem/Extensions` and copies what is on for a website
+  into its app, `TandemExtensions/` (`set.json` says what). `WebsiteApp/Extensions.swift` reads it. An open website gets it once closed.
+- The ad blocker is EasyList as Adblock Plus makes it for iOS, renewed every 4 days. Tandem turns it into iOS's own form
+  (`AdRules`), so no website waits for it; only after an iOS update a website does that itself, once.
+- Extensions run in WebKit's `WKWebExtension` (iOS 18.4). A website is one window with one tab to them. Adding one grants what it asks for.
+  A zip with a name that leads outside its folder is refused (`safeNames`): `extract` would write it there.
+
+## Icons on the Home Screen (LiveContainerSwiftUI/HomeScreen)
+- iOS lets no app place an icon. `HomeScreenProfile` makes one profile with a web clip for every ticked app; the next one replaces it.
+  It is opened as a data: address in Safari's own view, as LiveContainer does, and the person installs it in Settings.
+- `TandemAppsWidget` (`AppGridView`) fills itself from the folders in the app group, so it needs none of that.
 
 ## Widgets (WidgetShared, TandemWidget, LiveContainerSwiftUI/Widgets, TweakLoader/TDWidgetFeed.m)
 - iOS only shows widgets of apps it installed itself, so there is one widget, Tandem's, and the person picks the app in it.

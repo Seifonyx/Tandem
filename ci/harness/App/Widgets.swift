@@ -55,6 +55,12 @@ struct WidgetGallery: View {
                 widget(face(nil, card: card), .medium)
                 widget(face(nil, hasPiece: true), .medium)
                 widget(face(song), .large)
+                AppGridView(items: (1...6).map {
+                    .init(id: "\($0)", name: "App \($0)", icon: Self.picture(.systemIndigo, CGSize(width: 120, height: 120)), link: URL(string: "about:blank")!)
+                }, rows: 2)
+                .padding(16)
+                .frame(width: 338, height: 158)
+                .background(Color.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             }
             .padding(.vertical)
         }

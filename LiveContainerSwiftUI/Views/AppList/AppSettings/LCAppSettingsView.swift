@@ -67,6 +67,9 @@ struct LCAppSettingsView: View {
                     get: { model.appInfo.ignoresUpdates },
                     set: { model.appInfo.ignoresUpdates = $0; model.objectWillChange.send() }
                 ))
+                if Websites.isWebsite(model) {
+                    NavigationLink("td.ext.forOne".loc) { WebExtensionsView(app: model) }
+                }
                 if #available(iOS 17.0, *) {
                     NavigationLink("td.widget.title".loc) { AppWidgetView(app: model) }
                 }

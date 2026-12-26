@@ -441,6 +441,336 @@
         }
       }
     },
+    "td.home.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home Screen"
+          }
+        }
+      }
+    },
+    "td.home.put" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put on the Home Screen"
+          }
+        }
+      }
+    },
+    "td.home.settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings to finish"
+          }
+        }
+      }
+    },
+    "td.home.steps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. Tap Put on the Home Screen, then Allow, then close that page.\n2. Tap Open Settings to finish, then Profile Downloaded at the top.\n3. Tap Install.\n\niOS says Not Signed because Tandem made it on this iPhone. It holds only these icons."
+          }
+        }
+      }
+    },
+    "td.home.apps.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All ticked apps come at once. Do it again after a change: an app you untick goes from the Home Screen."
+          }
+        }
+      }
+    },
+    "td.home.widget" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The widget that fills itself"
+          }
+        }
+      }
+    },
+    "td.home.widget.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold the Home Screen, tap Edit, Add Widget, Tandem, and choose Apps in Tandem. Every app you add later is there by itself."
+          }
+        }
+      }
+    },
+    "td.home.other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other ways to the Home Screen"
+          }
+        }
+      }
+    },
+    "td.website.home" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also on the Home Screen"
+          }
+        }
+      }
+    },
+    "td.ext.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website extensions"
+          }
+        }
+      }
+    },
+    "td.ext.forOne" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ad blocker and extensions"
+          }
+        }
+      }
+    },
+    "td.ext.all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For all websites"
+          }
+        }
+      }
+    },
+    "td.ext.ads" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Block ads"
+          }
+        }
+      }
+    },
+    "td.ext.ads.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In every website you added. The list of ads renews itself. If a website doesn’t work with it, turn it off in that website’s own settings."
+          }
+        }
+      }
+    },
+    "td.ext.ads.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For this website only. Changes count once it is closed and opened again."
+          }
+        }
+      }
+    },
+    "td.ext.old" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensions need iOS 18.4 or newer. The ad blocker works on yours."
+          }
+        }
+      }
+    },
+    "td.ext.list.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They work in every website you added and update by themselves. An extension can read and change the pages you open. Swipe one to the left to remove it."
+          }
+        }
+      }
+    },
+    "td.ext.list.one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For this website only. Pull the website’s page down for the buttons of an extension."
+          }
+        }
+      }
+    },
+    "td.ext.remove" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
+    "td.ext.add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
+        }
+      }
+    },
+    "td.ext.known" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Well known"
+          }
+        }
+      }
+    },
+    "td.ext.known.ubol" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blocks more ads and trackers"
+          }
+        }
+      }
+    },
+    "td.ext.known.dark" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Makes every website dark"
+          }
+        }
+      }
+    },
+    "td.ext.other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another one"
+          }
+        }
+      }
+    },
+    "td.ext.link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link to an extension"
+          }
+        }
+      }
+    },
+    "td.ext.file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a file"
+          }
+        }
+      }
+    },
+    "td.ext.other.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A link to its page on addons.mozilla.org or GitHub, or to a .zip, .xpi or .crx file. Add only what you trust. Some extensions need things iOS doesn’t have."
+          }
+        }
+      }
+    },
+    "td.ext.badLink" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No extension there. The Chrome Web Store doesn’t hand its extensions out: look for the same one on addons.mozilla.org."
+          }
+        }
+      }
+    },
+    "td.ext.nothing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No extension found there."
+          }
+        }
+      }
+    },
+    "td.ext.notOne" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This isn’t an extension that works here."
+          }
+        }
+      }
+    },
     "td.website.add" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -187,6 +187,8 @@ final class UpdateManager: ObservableObject {
                 log("the website \(app.displayName) stays as it was: \(error.localizedDescription)")
             }
         }
+        // a renewed one has nothing in it yet
+        WebExtensions.shared.share()
     }
 
     private func installAutomatic() async {
@@ -261,7 +263,7 @@ final class UpdateManager: ObservableObject {
         log("no more updates for \(update.app.displayName)")
     }
 
-    private func isRunning(_ app: LCAppModel) -> Bool {
+    func isRunning(_ app: LCAppModel) -> Bool {
         app.isAppRunning || app.uiContainers.contains {
             MultitaskManager.isUsing(container: $0.folderName) || LCSharedUtils.getContainerUsingLCScheme(withFolderName: $0.folderName) != nil
         }

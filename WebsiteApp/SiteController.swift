@@ -34,6 +34,7 @@ final class SiteController: UIViewController {
     /// A tapped link that stayed here is loading: where the site forwards it to is part of it.
     private var isFollowing = false
     private let eyes = Eyes()
+    private let extensions = SiteExtensions()
     private let color: UIColor?
     /// The website itself, also where its address forwards to.
     private var homes: [URL]
@@ -68,6 +69,7 @@ final class SiteController: UIViewController {
         configuration.applicationNameForUserAgent = "Version/\(system.majorVersion).\(system.minorVersion) Mobile/15E148 Safari/604.1"
         if #available(iOS 15.4, *) { configuration.preferences.isElementFullscreenEnabled = true }
         eyes.watch(configuration)
+        extensions.prepare(configuration)
         let web = WKWebView(frame: .zero, configuration: configuration)
         // only for someone who turned on Web Inspector in the iPhone's settings
         if #available(iOS 16.4, *) { web.isInspectable = true }
@@ -111,12 +113,18 @@ final class SiteController: UIViewController {
         trouble.onRetry = { [weak self] in self?.tryAgain() }
 
         let refresh = UIRefreshControl()
-        refresh.addAction(UIAction { [weak self] _ in self?.web.reload() }, for: .valueChanged)
+        refresh.addAction(UIAction { [weak self] _ in
+            self?.web.reload()
+            self?.offerExtensions()
+        }, for: .valueChanged)
         web.scrollView.refreshControl = refresh
 
         watching = [
             web.observe(\.estimatedProgress) { [weak self] _, _ in MainActor.assumeIsolated { self?.showProgress() } },
-            web.observe(\.isLoading) { [weak self] _, _ in MainActor.assumeIsolated { self?.showProgress() } },
+            web.observe(\.isLoading) { [weak self] _, _ in MainActor.assumeIsolated {
+                self?.showProgress()
+                self?.extensions.pageChanged()
+            } },
             web.observe(\.themeColor) { [weak self] _, _ in MainActor.assumeIsolated { self?.followColor() } },
             web.observe(\.underPageBackgroundColor) { [weak self] _, _ in MainActor.assumeIsolated { self?.followColor() } },
             web.observe(\.url) { [weak self] _, _ in MainActor.assumeIsolated { self?.pageChanged() } },
@@ -127,7 +135,8 @@ final class SiteController: UIViewController {
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.keepPlace() }
         }
-        open(place)
+        extensions.present = { [weak self] in self?.showOver($0) }
+        extensions.start(on: web) { [weak self] in self?.open(place) }
         #if targetEnvironment(simulator)
         // Apple's own swipe does nothing here when a test makes it, not even on a plain web view, so the tests get this one
         web.allowsBackForwardNavigationGestures = false
@@ -259,6 +268,7 @@ final class SiteController: UIViewController {
     }
 
     private func pageChanged() {
+        extensions.pageChanged()
         guard let url = web.url, url.host != nil else { return }
         if isHome(url) {
             notice.endStaying()
@@ -273,6 +283,38 @@ final class SiteController: UIViewController {
                 }
             }
         }
+    }
+
+    // MARK: extensions
+
+    /// There are no buttons on a website, so theirs come with pulling the page down.
+    private func offerExtensions() {
+        guard extensions.isBlocking || !extensions.buttons.isEmpty, web.url.map(isHome) == true else { return }
+        notice.show(extensions.buttons.isEmpty ? "Ad blocker is on" : "Extensions", button: "Options", stays: false) { [weak self] in self?.showExtensions() }
+    }
+
+    private func showExtensions() {
+        let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
+        for button in extensions.buttons {
+            sheet.addAction(UIAlertAction(title: button.name, style: .default) { _ in button.open() })
+        }
+        if extensions.isBlocking {
+            sheet.addAction(UIAlertAction(title: "Load without the ad blocker", style: .default) { [weak self] _ in
+                guard let self else { return }
+                self.extensions.letAdsIn(on: self.web)
+                self.web.reload()
+            })
+        }
+        sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+        showOver(sheet)
+    }
+
+    private func showOver(_ screen: UIViewController) {
+        // on an iPad these point at something
+        screen.popoverPresentationController?.sourceView = notice
+        var top: UIViewController = self
+        while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
+        top.present(screen, animated: true)
     }
 
     // MARK: trouble

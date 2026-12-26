@@ -182,3 +182,26 @@ enum SiteRules {
         }
     }
 }
+
+/// What Tandem leaves in a website's app for it (WebExtensions.swift), and the app reads (WebsiteApp/Extensions.swift).
+enum ExtensionRules {
+    /// set.json
+    struct Chosen: Codable, Equatable {
+        struct Item: Codable, Equatable {
+            var id: String
+            var name: String
+            var version: String
+        }
+        /// Which list of advertisements it got. Nil: the ad blocker is off.
+        var ads: String?
+        var items: [Item]
+    }
+
+    /// The list as it was downloaded is ads.json, and the folder adRules has it the way iOS reads it.
+    static let place = "TandemExtensions", chosen = "set.json", ads = "ads.json", adRules = "AdRules", adName = "ads"
+
+    /// A name for an extension's folder.
+    static func folder(_ id: String) -> String {
+        String(id.lowercased().unicodeScalars.map { ("a"..."z").contains($0) || ("0"..."9").contains($0) ? Character($0) : "-" }.prefix(80))
+    }
+}

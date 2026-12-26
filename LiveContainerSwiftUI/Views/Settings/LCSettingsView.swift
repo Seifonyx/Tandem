@@ -210,6 +210,11 @@ struct LCSettingsView: View {
                 } footer: {
                     Text("td.updates.automatic.about".loc)
                 }
+
+                Section {
+                    NavigationLink("td.home.title".loc) { HomeScreenView() }
+                    NavigationLink("td.ext.title".loc) { WebExtensionsView() }
+                }
                 
                 Section{
                     Toggle(isOn: $dynamicColors) {

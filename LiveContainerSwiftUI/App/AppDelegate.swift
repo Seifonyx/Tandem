@@ -8,6 +8,7 @@ import Intents
         application.shortcutItems = nil
         UpdateBackground.register()
         AppWidgets.start()
+        WebExtensions.shared.start()
         if #available(iOS 16.0, *) {
             StageServices.install()
         }

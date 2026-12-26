@@ -13,7 +13,7 @@ import Foundation
 
 /// Where the widget, Tandem and the apps leave things for each other: a folder per app in the shared container.
 enum WidgetPlace {
-    static let kind = "TandemApp"
+    static let kind = "TandemApp", allKind = "TandemApps"
     /// Said by an app that wrote something new, and to the apps when there is a command for one.
     static let changed = "io.github.seifonyx.tandem.widgets"
     static let command = "io.github.seifonyx.tandem.widgets.command"
@@ -175,6 +175,12 @@ struct WidgetFace: Equatable {
 }
 
 enum WidgetRules {
+    /// The apps in the widget of all apps: the chosen ones in the order they were chosen, or every one, as far as they fit.
+    static func shown(_ apps: [WidgetApp], chosen: [String], places: Int) -> [WidgetApp] {
+        let picked = chosen.compactMap { id in apps.first { $0.id == id } }
+        return Array((chosen.isEmpty ? apps : picked).prefix(places))
+    }
+
     /// - card: the app's own card, if it has one.
     /// - hasPiece: a part of its screen was chosen, and there is a picture of it.
     static func face(_ app: WidgetApp, _ feed: WidgetFeed?, card: WidgetCard?, content: WidgetContent, hasPiece: Bool, now: Date) -> WidgetFace {

@@ -295,6 +295,73 @@ check("nothing to read: the address", SiteRules.read("", at: shop) == SiteRules.
 let manifest = Data(#"{"icons":[{"src":"/i/192.png","sizes":"192x192"},{"src":"b.svg","sizes":"512x512"},{"src":"512.png","sizes":"512x512"}]}"#.utf8)
 check("icons of a manifest", SiteRules.icons(inManifest: manifest, at: web("https://a.tv/m/x.json")).map(\.absoluteString) == ["https://a.tv/m/512.png", "https://a.tv/i/192.png"])
 
+// extensions: where one comes from
+check("links to extensions", ExtensionRules.source("https://addons.mozilla.org/en-US/firefox/addon/darkreader/?src=x") == .mozilla("darkreader")
+    && ExtensionRules.source("github.com/uBlockOrigin/uBOL-home") == .github("uBlockOrigin/uBOL-home")
+    && ExtensionRules.source("https://a.com/b/tool.XPI") == .file(web("https://a.com/b/tool.XPI")))
+check("the Chrome Web Store and a page are none", ExtensionRules.source("https://chromewebstore.google.com/detail/x/abc") == nil && ExtensionRules.source("https://a.com") == nil)
+check("a source is found again", ExtensionRules.Source(stored: ExtensionRules.Source.github("a/b").stored!) == .github("a/b") && ExtensionRules.Source(stored: "file:x") == nil)
+func files(_ names: String...) -> [GitHubReleases.File] { names.map { .init(name: $0, url: web("https://a.com/" + $0)) } }
+check("the one for Safari first", ExtensionRules.pick(files("u.chromium.zip", "u.firefox.signed.xpi", "u.safari.zip"))?.name == "u.safari.zip")
+check("the newer kind for Chrome", ExtensionRules.pick(files("CHANGELOG.md", "d-chrome.zip", "d-chrome-mv3.zip", "d-thunderbird.xpi"))?.name == "d-chrome-mv3.zip")
+check("nothing to pick", ExtensionRules.pick(files("App.ipa", "source.zip")) == nil)
+let shelf = Data(#"{"type":"extension","current_version":{"version":"4.1","file":{"url":"https://a.com/d.xpi"}}}"#.utf8)
+check("an extension on Mozilla's site", ExtensionRules.mozilla(shelf)?.version == "4.1" && ExtensionRules.mozilla(Data("{}".utf8)) == nil)
+
+// extensions: the file
+func little(_ value: Int, _ size: Int) -> [UInt8] { (0..<size).map { UInt8(value >> (8 * $0) & 255) } }
+func zipped(_ names: [String], isLink: Bool = false) -> Data {
+    let start: [UInt8] = [0x50, 0x4b, 3, 4] + [UInt8](repeating: 0, count: 26)
+    var list: [UInt8] = []
+    for name in names {
+        list += [0x50, 0x4b, 1, 2]
+        list += [UInt8](repeating: 0, count: 24)
+        list += little(name.utf8.count, 2)
+        list += [UInt8](repeating: 0, count: 8)
+        list += little(isLink ? 0xA1ED << 16 : 0, 4)
+        list += little(0, 4)
+        list += Array(name.utf8)
+    }
+    var end: [UInt8] = [0x50, 0x4b, 5, 6, 0, 0, 0, 0]
+    end += little(names.count, 2)
+    end += little(names.count, 2)
+    end += little(list.count, 4)
+    end += little(start.count, 4)
+    end += [0, 0]
+    return Data(start + list + end)
+}
+check("the names in a zip", ExtensionRules.safeNames(inZip: zipped(["manifest.json", "js/a..b.js"])) == ["manifest.json", "js/a..b.js"])
+check("a zip that writes elsewhere is refused", [["../a"], ["a", "b/../../c"], ["/etc/a"], ["..\\a"]].allSatisfy { ExtensionRules.safeNames(inZip: zipped($0)) == nil }
+    && ExtensionRules.safeNames(inZip: zipped(["a"], isLink: true)) == nil && ExtensionRules.safeNames(inZip: Data("no".utf8)) == nil)
+var crx = Data("Cr24".utf8)
+crx.append(contentsOf: little(3, 4))
+crx.append(contentsOf: little(5, 4))
+crx.append(contentsOf: [1, 2, 3, 4, 5])
+crx.append(zipped(["a"]))
+check("the zip in Chrome's kind", ExtensionRules.zipStart(crx) == 17 && ExtensionRules.zipStart(zipped(["a"])) == 0 && ExtensionRules.zipStart(Data("<html><body>not found".utf8)) == nil)
+let about = Data(#"{"manifest_version":2,"name":"__MSG_extName__","version":"1.2","default_locale":"en","background":{"scripts":["b.js"]}}"#.utf8)
+let told = ExtensionRules.manifest(about)
+check("what an extension says of itself", told == .init(name: "__MSG_extName__", version: "1.2", language: "en") && ExtensionRules.manifest(Data(#"{"manifest_version":3,"name":"a","version":"1","theme":{}}"#.utf8)) == nil)
+check("its name in words", ExtensionRules.name("__MSG_extName__", messages: Data(#"{"extname":{"message":"Tool"}}"#.utf8)) == "Tool" && ExtensionRules.name("Plain", messages: nil) == "Plain"
+    && ExtensionRules.name("__MSG_a__", messages: nil) == "a")
+let rested = ExtensionRules.restful(about).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["background"] as? [String: Any]
+check("an older one may rest", rested?["persistent"] as? Bool == false && rested?["scripts"] != nil && ExtensionRules.restful(Data(#"{"manifest_version":3,"background":{}}"#.utf8)) == nil)
+check("a folder's name", ExtensionRules.folder("github:uBlockOrigin/uBOL-home") == "github-ublockorigin-ubol-home" && ExtensionRules.folder("../é") == "----")
+check("an error page is no list of ads", !ExtensionRules.isAdList(Data("<html>".utf8)) && !ExtensionRules.isAdList(Data("[]".utf8)))
+
+// icons on the Home Screen
+let clip = HomeScreenProfile.Icon(id: "My App.app", name: "Tom & Co", png: Data([1, 2]), link: WidgetAction.open.link(WidgetApp(id: "My App.app", name: "", bundleID: "", container: "C1", version: "")))
+func profile(_ icons: [HomeScreenProfile.Icon]) -> [String: Any] {
+    (try? HomeScreenProfile.make(icons)).flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] } ?? [:]
+}
+let clips = profile([clip])["PayloadContent"] as? [[String: Any]] ?? []
+check("an icon opens its app in Tandem", clips.count == 1 && clips[0]["Label"] as? String == "Tom & Co" && clips[0]["Icon"] as? Data == Data([1, 2])
+    && clips[0]["URL"] as? String == "livecontainer://livecontainer-launch?bundle-name=My%20App.app&container-folder-name=C1")
+check("the next profile takes the place of the last", profile([])["PayloadIdentifier"] as? String == profile([clip])["PayloadIdentifier"] as? String
+    && HomeScreenProfile.uuid("a") == HomeScreenProfile.uuid("a") && HomeScreenProfile.uuid("a") != HomeScreenProfile.uuid("b"))
+let many = ["a", "b", "c"].map { WidgetApp(id: $0, name: $0, bundleID: $0, container: nil, version: "1") }
+check("the widget of all apps", WidgetRules.shown(many, chosen: [], places: 2).map(\.id) == ["a", "b"] && WidgetRules.shown(many, chosen: ["c", "gone", "a"], places: 8).map(\.id) == ["c", "a"])
+
 print("rules checks: \(checks - wrong.count) of \(checks) right -- \(wrong.isEmpty ? "PASS" : "FAIL")")
 wrong.forEach { print("  wrong: \($0)") }
 exit(wrong.isEmpty ? 0 : 1)

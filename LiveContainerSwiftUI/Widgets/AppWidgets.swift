@@ -106,6 +106,7 @@ enum AppWidgets {
         }
         if wanted != lastApps {
             lastApps = wanted
+            WidgetCenter.shared.reloadTimelines(ofKind: WidgetPlace.allKind)
             log("apps for widgets: \(wanted.map(\.name).joined(separator: ", "))")
         }
     }
