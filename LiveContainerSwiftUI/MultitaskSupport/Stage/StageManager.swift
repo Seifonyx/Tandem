@@ -741,6 +741,7 @@ import UIKit
 
     @objc private func left() {
         isAway = true
+        tell("io.github.seifonyx.tandem.left")
         save()
         for uuid in order.recents { log("left with \(describe(.app(uuid)))\(apps[uuid]?.isAsleep == true ? ", asleep" : "")\(order.current == uuid ? ", on screen" : "")") }
     }
@@ -748,10 +749,29 @@ import UIKit
     @objc private func cameBack() {
         isAway = false
         returned = Date()
+        tell("io.github.seifonyx.tandem.back")
+        drawAgain()
         // iOS says which apps it closed in the first moment after this
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
             guard let self, self.phase == .resting else { return }
             if let current = self.order.current, let app = self.apps[current], app.isAsleep { self.reopen(app) }
+        }
+    }
+
+    /// To the open websites (WebsiteApp/Awake.swift): an app inside Tandem isn't told by iOS that Tandem was left.
+    private func tell(_ what: String) {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(what as CFString), nil, nil, true)
+    }
+
+    /// An app could stay black after Tandem was away until the person switched away from it and back (27 December 2026). This is the
+    /// part of a switch that shows it anew, for one picture, while iOS still zooms Tandem in.
+    private func drawAgain() {
+        guard phase == .resting, let current = order.current, let app = apps[current], !app.isAsleep, covers[current] == nil else { return }
+        app.view.isHidden = true
+        CATransaction.flush()
+        DispatchQueue.main.async { [weak self, weak view = app.view] in
+            guard let self, self.phase == .resting else { return }
+            view?.isHidden = self.order.current != current
         }
     }
 

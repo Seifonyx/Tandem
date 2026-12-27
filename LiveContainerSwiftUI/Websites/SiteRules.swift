@@ -205,6 +205,11 @@ enum ExtensionRules {
     /// The list as it was downloaded is ads.json, and the folder adRules has it the way iOS reads it.
     static let place = "TandemExtensions", chosen = "set.json", ads = "ads.json", adRules = "AdRules", adName = "ads"
 
+    /// Advertisements that take every tap come from addresses that change every few weeks, so a list is always behind. The name of
+    /// the script stays. Kept beside the list, and on and off with it.
+    static let tapAdName = "tap-ads"
+    static let tapAds = #"[{"trigger":{"url-filter":"^https?://[^/]+/tag\\.min\\.js","resource-type":["script"],"load-type":["third-party"]},"action":{"type":"block"}}]"#
+
     /// An extension's manifest.json, with its background part as a page that rests: the only kind that runs in an app. One made as
     /// a service worker is never started there (seen on the simulator, 26 December 2026), and iOS refuses one that never rests.
     /// Nil when nothing has to change.

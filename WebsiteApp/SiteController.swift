@@ -43,6 +43,9 @@ final class SiteController: UIViewController {
     private var isFollowing = false
     private let eyes = Eyes()
     private let extensions = SiteExtensions()
+    private lazy var awake = Awake(web, in: holder)
+    private var isAway = false
+    private var lastTick = Date()
     private let color: UIColor?
     /// The website itself, also where its address forwards to.
     private var homes: [URL]
@@ -58,6 +61,7 @@ final class SiteController: UIViewController {
     private var coveredSince = Date()
     private var pictureTaken = Date.distantPast
     private var isPictureOld = false
+    private var icon: UIView?
 
     init(start: URL, name: String, color: UIColor? = nil) {
         self.start = start
@@ -81,6 +85,7 @@ final class SiteController: UIViewController {
         let system = ProcessInfo.processInfo.operatingSystemVersion
         configuration.applicationNameForUserAgent = "Version/\(system.majorVersion).\(system.minorVersion) Mobile/15E148 Safari/604.1"
         if #available(iOS 15.4, *) { configuration.preferences.isElementFullscreenEnabled = true }
+        Taps.watch(configuration, start: start)
         eyes.watch(configuration)
         extensions.prepare(configuration)
         let web = WKWebView(frame: .zero, configuration: configuration)
@@ -147,11 +152,16 @@ final class SiteController: UIViewController {
         }
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.keepPlace()
-                self?.lookForChanges()
+                self?.tick()
             }
         }
+        awake.cover = { [weak self] in self?.coverUp() }
+        awake.uncover = { [weak self] in self?.uncover($0) }
+        Awake.listen()
+        NotificationCenter.default.addObserver(self, selector: #selector(wentAway), name: Notification.Name(Awake.left), object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(tandemCameBack), name: Notification.Name(Awake.back), object: nil)
         if place != nil { coverUp() }
+        if cover == nil { showIcon() }
         extensions.present = { [weak self] in self?.showOver($0) }
         extensions.start(on: web) { [weak self] in self?.open(place) }
         #if targetEnvironment(simulator)
@@ -196,11 +206,41 @@ final class SiteController: UIViewController {
         showProgress()
         followColor()
         uncoverIfThere()
+        icon?.removeFromSuperview()
+        icon = nil
     }
 
     private func fullScreenChanged(_ state: Int) {
         let size = view.window?.bounds.size ?? .zero
         Place.log("full screen: \(["no", "coming", "yes", "going"].indices.contains(state) ? ["no", "coming", "yes", "going"][state] : "\(state)"), \(Int(size.width))x\(Int(size.height))")
+    }
+
+    // MARK: leaving and coming back
+
+    @objc func wentAway() {
+        guard !isAway else { return }
+        isAway = true
+        keepPlace(isLeaving: true)
+        awake.wentAway()
+    }
+
+    @objc private func tandemCameBack() { cameBack(isSure: true) }
+
+    /// Not sure: it can also be that only a banner or the control centre went.
+    func cameBack(isSure: Bool) {
+        guard isAway || isSure else { return }
+        isAway = false
+        lastTick = Date()
+        // a page on its way has its picture over it already
+        if !isOnItsWay, cover == nil, trouble.isHidden, web.url != nil { awake.cameBack() }
+    }
+
+    private func tick() {
+        // iOS paused the app and nobody said so
+        if Date().timeIntervalSince(lastTick) > 8 { cameBack(isSure: true) }
+        lastTick = Date()
+        keepPlace()
+        lookForChanges()
     }
 
     // MARK: the place
@@ -257,7 +297,7 @@ final class SiteController: UIViewController {
     // MARK: its last picture
 
     private func coverUp() {
-        guard let picture = Place.picture() else { return }
+        guard cover == nil, let picture = Place.picture() else { return }
         let cover = UIImageView(image: picture)
         cover.isUserInteractionEnabled = false
         cover.contentMode = .top
@@ -268,7 +308,28 @@ final class SiteController: UIViewController {
         self.cover = cover
         coveredSince = Date()
         // never for long: what is under it is what counts
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.uncover("it took too long") }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self, weak cover] in
+            if let self, let cover, self.cover === cover { self.uncover("it took too long") }
+        }
+    }
+
+    /// Nothing to show yet, the first time: its icon, under the page, which draws over it.
+    private func showIcon() {
+        guard let picture = UIImage(named: "AppIcon60x60") else { return }
+        let icon = UIImageView(image: picture)
+        icon.layer.cornerRadius = 16
+        icon.layer.cornerCurve = .continuous
+        icon.clipsToBounds = true
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        let under = UIView(frame: holder.bounds)
+        under.isUserInteractionEnabled = false
+        under.addSubview(icon)
+        NSLayoutConstraint.activate([
+            icon.centerXAnchor.constraint(equalTo: under.centerXAnchor), icon.centerYAnchor.constraint(equalTo: under.centerYAnchor),
+            icon.widthAnchor.constraint(equalToConstant: 72), icon.heightAnchor.constraint(equalToConstant: 72),
+        ])
+        holder.insertSubview(under, at: 0)
+        self.icon = under
     }
 
     private func uncover(_ why: String) {
@@ -287,7 +348,8 @@ final class SiteController: UIViewController {
 
     /// At most every 10 seconds, and when the app is left.
     private func keepPicture(now: Bool = false) {
-        guard isPictureOld, cover == nil, !isOnItsWay, scrollTo == nil, trouble.isHidden, presentedViewController == nil,
+        // a player moves on without the page changing, so leaving always takes one
+        guard isPictureOld || now && Date().timeIntervalSince(pictureTaken) > 1, cover == nil, !isOnItsWay, scrollTo == nil, trouble.isHidden, presentedViewController == nil,
               now || Date().timeIntervalSince(pictureTaken) > 10, web.bounds.width > 0, web.window === view.window else { return }
         // not under a finger: it could make the page stutter
         guard now || !(web.scrollView.isTracking || web.scrollView.isDecelerating) else { return }
@@ -526,6 +588,7 @@ extension SiteController: WKUIDelegate {
             return nil
         }
         lastWindow = Date()
+        eyes.giveBackTap(in: action.sourceFrame, of: webView)
         let window = QuietWindow(configuration) { [weak self] url, window in self?.decide(url, window) ?? .closed }
         windows = windows.suffix(2) + [window]
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self, weak window] in

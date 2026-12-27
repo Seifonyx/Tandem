@@ -71,6 +71,27 @@ final class WebsiteTests: XCTestCase {
         picture("website")
     }
 
+    /// What iOS does to a paused page on a phone: nothing of it is drawn any more.
+    func testAPageThatIsGoneFromTheScreenComesBack() {
+        app.launchEnvironment["TDWebsiteLosesPage"] = "1"
+        open()
+        waitFor("page one")
+        let place = goDown()
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        app.activate()
+        let began = Date()
+        waitFor("page one")
+        XCTAssertLessThan(Date().timeIntervalSince(began), 12)
+        XCTAssertEqual(text("loads "), "loads 1")
+        XCTAssertEqual(Double(scrolled), Double(place), accuracy: 2)
+        // and it can be used
+        app.swipeDown()
+        sleep(2)
+        XCTAssertLessThan(scrolled, place)
+        picture("website drawn again")
+    }
+
     func testClosedItOpensWhereItWas() {
         open()
         waitFor("page one")
@@ -115,13 +136,40 @@ final class WebsiteTests: XCTestCase {
         waitFor("player ready")
     }
 
-    /// Like a site with advertisements: the first tap wants a window, and the tap is lost for as long as it gets none.
+    /// The way an advertisement takes every tap: a clear sheet, and a listener that calls the tap off before the page has it.
+    func testNoTapIsLostToAnAdvertisement() {
+        for (count, trick) in ["Take taps", "Take by link"].enumerated() {
+            player()
+            app.webViews.buttons[trick].tap()
+            sleep(1)
+            // by place: the sheet lies over it for a finger too
+            let spot = app.webViews.buttons["Anything"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            for time in 1...3 {
+                spot.tap()
+                waitFor("taps \(time)")
+            }
+            XCTAssertEqual(app.state, .runningForeground, trick)
+            XCTAssertEqual(text("watch"), "watch page", trick)
+            picture("website taps \(count + 1)")
+            app.terminate()
+        }
+    }
+
+    /// A page may call off a tap for a reason of its own, and that stays so.
+    func testAPageMayStillStopATap() {
+        player()
+        app.webViews.buttons["Guarded"].tap()
+        waitFor("guard holds")
+    }
+
+    /// Like a site with advertisements: the first tap wants a window. It gets none, and the tap still does what it was for.
     func testAWindowThePageOpensByItselfIsNeitherShownNorAskedAbout() {
         player()
         app.webViews.buttons["Anything"].tap()
         waitFor("windows 1")
-        app.webViews.buttons["Anything"].tap()
         waitFor("taps 1")
+        app.webViews.buttons["Anything"].tap()
+        waitFor("taps 2")
         waitFor("windows 1")
         // a click no finger made, a clear sheet that is a link, and the page itself sent away
         for trick in ["Fake click", "Clear sheet", "Send away"] {

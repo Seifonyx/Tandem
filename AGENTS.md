@@ -76,6 +76,13 @@ apps open at once, each full screen, with switching the apps never notice; and a
   with its address, name and container. Its icon is looked up again.
 - Windows a page opens by itself (`Windows.swift`): the page gets one nobody sees, because one that is refused is tried again
   at every tap and takes the tap. Only signing in is shown. Nothing it asks for is loaded.
+- `Taps.swift` runs in the page's own world, before the page: an advertisement calls a tap off before the page has it and opens a window.
+  Then the calling off is left out and the window is a pretended one (a real one uses up the tap's right to play or fill the screen). Clear
+  sheets at the highest z-index let taps through, and `Eyes.giveBackTap` clicks what a window took by another way. Cause read from the
+  phone's log and the advertisement's script in Miruro's player (27 December 2026). The log says `the page got it` or `given back`.
+- `Awake.swift`: an app inside Tandem isn't told that Tandem was left, so `StageManager.tell` says it (Darwin notifications `…tandem.left`
+  and `.back`). Coming back it looks whether anything of the page is drawn. If not: its last picture over it, and the web view out of its
+  window and in again. The log says `back after 37 s away: ...`. `StageManager.drawAgain` hides and shows any app for one picture then.
 - `Eyes.swift` runs in every page and frame, in a world of its own: which link a finger tapped (an advertisement's click looks
   the same to WebKit), and what a player does, for the website's log.txt.
 - A see-through icon gets the site's own colour behind it, or whatever it can be seen on (`SiteRules.backdrop`).

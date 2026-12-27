@@ -311,6 +311,11 @@ check("icons of a manifest", SiteRules.icons(inManifest: manifest, at: web("http
 check("links to extensions", ExtensionRules.source("https://addons.mozilla.org/en-US/firefox/addon/darkreader/?src=x") == .mozilla("darkreader")
     && ExtensionRules.source("github.com/uBlockOrigin/uBOL-home") == .github("uBlockOrigin/uBOL-home")
     && ExtensionRules.source("https://a.com/b/tool.XPI") == .file(web("https://a.com/b/tool.XPI")))
+let tapRule = ((try? JSONSerialization.jsonObject(with: Data(ExtensionRules.tapAds.utf8))) as? [[String: Any]])?.first?["trigger"] as? [String: Any]
+let tapFilter = tapRule?["url-filter"] as? String ?? "nothing"
+check("the script that takes taps is known by its name, wherever it comes from", "https://any.example/tag.min.js".range(of: tapFilter, options: .regularExpression) != nil
+    && "https://any.example/js/tag.min.js".range(of: tapFilter, options: .regularExpression) == nil
+    && "https://any.example/hashtag.min.js".range(of: tapFilter, options: .regularExpression) == nil)
 check("the Chrome Web Store and a page are none", ExtensionRules.source("https://chromewebstore.google.com/detail/x/abc") == nil && ExtensionRules.source("https://a.com") == nil)
 check("a source is found again", ExtensionRules.Source(stored: ExtensionRules.Source.github("a/b").stored!) == .github("a/b") && ExtensionRules.Source(stored: "file:x") == nil)
 func files(_ names: String...) -> [GitHubReleases.File] { names.map { .init(name: $0, url: web("https://a.com/" + $0)) } }

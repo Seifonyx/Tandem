@@ -2,6 +2,12 @@
 
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
+## 4.0.8
+- Websites: advertisements no longer take your taps. Every tap now reaches what you tapped, also while an ad wanted to open a window.
+- Websites: with the ad blocker on, a common kind of tap-stealing advertisement doesn't load at all.
+- Coming back to Tandem: a website is there at once. If iOS threw its picture away, you see it as you left it while it is drawn again, instead of a black screen.
+- Websites: the first time one opens you see its icon until the page is there.
+
 ## 4.0.7
 - Websites: smoother scrolling on iPhones with a 120 Hz screen.
 - Websites: opening one again shows it as you left it at once, while the page loads behind that.

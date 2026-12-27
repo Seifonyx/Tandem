@@ -136,6 +136,15 @@ final class SiteExtensions {
         guard let list else { return }
         web.configuration.userContentController.add(list)
         isBlocking = true
+        var own: WKContentRuleList? = await withCheckedContinuation { done in
+            store.lookUpContentRuleList(forIdentifier: ExtensionRules.tapAdName) { list, _ in done.resume(returning: list) }
+        }
+        if own == nil {
+            own = await withCheckedContinuation { done in
+                store.compileContentRuleList(forIdentifier: ExtensionRules.tapAdName, encodedContentRuleList: ExtensionRules.tapAds) { list, _ in done.resume(returning: list) }
+            }
+        }
+        if let own { web.configuration.userContentController.add(own) } else { Place.log("ad blocker: iOS refused the rule for ads that take taps") }
         Place.log("ad blocker: on, list \(version), \(how), \(String(format: "%.1f", Date().timeIntervalSince(began))) s")
     }
 

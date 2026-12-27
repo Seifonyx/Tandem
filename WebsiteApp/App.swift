@@ -40,7 +40,9 @@ final class SiteScene: UIResponder, UIWindowSceneDelegate {
         self.site = site
     }
 
+    // inside Tandem none of these come, Tandem's own do (Awake.swift)
     func sceneWillResignActive(_ scene: UIScene) { site?.keepPlace(isLeaving: true) }
-    func sceneDidEnterBackground(_ scene: UIScene) { site?.keepPlace(isLeaving: true) }
+    func sceneDidEnterBackground(_ scene: UIScene) { site?.wentAway() }
+    func sceneDidBecomeActive(_ scene: UIScene) { site?.cameBack(isSure: false) }
     func sceneDidDisconnect(_ scene: UIScene) { site?.keepPlace(isLeaving: true) }
 }
