@@ -143,6 +143,15 @@ apps open at once, each full screen, with switching the apps never notice; and a
   An app really running inside Tandem can only be tested on the phone.
 - Why an app ended on the phone: `pymobiledevice3 crash ls --mobdev2`, then the `LiveProcess-….ips` of that minute.
 
+## Slate, the owner's keyboard, goes into every .ipa for the phone
+- It is a project of its own (`D:/Development/Projects/Keyboard`) and lives in Tandem as the extension `com.kdt.livecontainer.Keyboard`. A Tandem
+  installed without it takes the keyboard off the phone. So after the .ipa is checked, and before it is signed or installed:
+  `D:/Development/Tools/pmd/Scripts/python.exe -X utf8 D:/Development/Projects/Keyboard/tools/into_tandem.py <Tandem.ipa> D:/Development/Projects/Keyboard/build/Keyboard.appex.zip <new name>.ipa`
+- Good output says "whole", "the keyboard can be started" and "= 6 App IDs". Only the new file goes to the owner. The keyboard isn't built here.
+- The release and altstore.json have the plain .ipa, so an update from AltStore or Tandem's own button removes the keyboard. Until that is
+  solved, the owner updates Tandem from this PC.
+- If the bundle ID or `Payload/LiveContainer.app` ever changes, the keyboard has to be rebuilt to match.
+
 ## The phone's log
 `Documents/Tandem/tandem.log`, over Wi-Fi (try again if the phone isn't found):
 `MSYS_NO_PATHCONV=1 D:/Development/Tools/pmd/Scripts/pymobiledevice3 apps pull --mobdev2 com.kdt.livecontainer.7938U8PBVR "Documents/Tandem/tandem.log" tandem.log`
