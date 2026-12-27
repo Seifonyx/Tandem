@@ -435,14 +435,22 @@ import UIKit
         }
         if abs(distance - holdDistance) > 6 || holdTimer == nil {
             holdDistance = distance
-            holdTimer?.invalidate()
-            holdTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: false) { [weak self] _ in
-                MainActor.assumeIsolated {
+            wait(0.26) { [weak self] in
+                // after a stutter this comes before the finger's movements that are still waiting, so those get their turn first
+                self?.wait(0.07) { [weak self] in
                     guard let self, self.phase == .pulling else { return }
                     self.endPull()
                     self.enterSwitcher()
                 }
             }
+        }
+    }
+
+    /// Until the finger moves on or is lifted.
+    private func wait(_ seconds: TimeInterval, then act: @escaping @MainActor () -> Void) {
+        holdTimer?.invalidate()
+        holdTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { _ in
+            MainActor.assumeIsolated { act() }
         }
     }
 

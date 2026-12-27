@@ -6,6 +6,7 @@ The top heading is the version the next build ships as (ci/version.sh). One line
 - Websites: advertisements no longer take your taps. Every tap now reaches what you tapped, also while an ad wanted to open a window.
 - Websites: with the ad blocker on, a common kind of tap-stealing advertisement doesn't load at all.
 - Coming back to Tandem: a website is there at once. If iOS threw its picture away, you see it as you left it while it is drawn again, instead of a black screen.
+- Switching: a small stutter in the middle of a pull no longer opens the switcher by mistake.
 - Websites: the first time one opens you see its icon until the page is there.
 
 ## 4.0.7
