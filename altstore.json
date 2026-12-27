@@ -17,6 +17,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "4.0.8",
+          "buildVersion": "4.0.8",
+          "date": "2026-12-27T16:47:50Z",
+          "localizedDescription": "• Websites: advertisements no longer take your taps. Every tap now reaches what you tapped, also while an ad wanted to open a window.\n• Websites: with the ad blocker on, a common kind of tap-stealing advertisement doesn't load at all.\n• Coming back to Tandem: a website is there at once. If iOS threw its picture away, you see it as you left it while it is drawn again, instead of a black screen.\n• Switching: a small stutter in the middle of a pull no longer opens the switcher by mistake.\n• Websites: the first time one opens you see its icon until the page is there.\n\nBuild 950",
+          "downloadURL": "https://github.com/Seifonyx/Tandem/releases/download/v4.0.8/Tandem.ipa",
+          "size": 3876714,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "4.0.7",
           "buildVersion": "4.0.7",
           "date": "2026-12-26T21:29:58Z",
