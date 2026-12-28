@@ -88,6 +88,9 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - A see-through icon gets the site's own colour behind it, or whatever it can be seen on (`SiteRules.backdrop`).
 - The web view sits in `PageHolder` without constraints: full screen moves it to WebKit's own window, where they are lost and the
   video was gone once the phone was turned (seen on the simulator, 26 December 2026).
+- In full screen WebKit keeps a page clear of the home bar and of 8 points more, so 28 points under a video stayed black (the owner's
+  screenshot, 29 December 2026). `fullScreenChanged` turns that off, and WebKit puts it back at the end. The log says every 10 seconds
+  `full screen video: 240 pictures in 10 s, 0 left out`: how smooth the video itself is.
 - Nothing in it is made for one particular site.
 - `WebExtensions.swift` (Tandem) keeps the ad list and the extensions in `Documents/Tandem/Extensions` and copies what is on for a website
   into its app, `TandemExtensions/` (`set.json` says what). `WebsiteApp/Extensions.swift` reads it. An open

@@ -2,6 +2,9 @@
 
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
+## 4.0.9
+- Websites: a full screen video fills the screen down to the edge. There was a black line under it.
+
 ## 4.0.8
 - Websites: advertisements no longer take your taps. Every tap now reaches what you tapped, also while an ad wanted to open a window.
 - Websites: with the ad blocker on, a common kind of tap-stealing advertisement doesn't load at all.
