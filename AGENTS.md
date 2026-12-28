@@ -143,13 +143,15 @@ apps open at once, each full screen, with switching the apps never notice; and a
   An app really running inside Tandem can only be tested on the phone.
 - Why an app ended on the phone: `pymobiledevice3 crash ls --mobdev2`, then the `LiveProcess-….ips` of that minute.
 
-## Slate, the owner's keyboard, goes into every .ipa for the phone
+## Slate, the owner's keyboard, goes into every .ipa that is installed or released
 - It is a project of its own (`D:/Development/Projects/Keyboard`) and lives in Tandem as the extension `com.kdt.livecontainer.Keyboard`. A Tandem
   installed without it takes the keyboard off the phone. So after the .ipa is checked, and before it is signed or installed:
   `D:/Development/Tools/pmd/Scripts/python.exe -X utf8 D:/Development/Projects/Keyboard/tools/into_tandem.py <Tandem.ipa> D:/Development/Projects/Keyboard/build/Keyboard.appex.zip <new name>.ipa`
 - Good output says "whole", "the keyboard can be started" and "= 6 App IDs". Only the new file goes to the owner. The keyboard isn't built here.
-- The release and altstore.json have the plain .ipa, so an update from AltStore or Tandem's own button removes the keyboard. Until that is
-  solved, the owner updates Tandem from this PC.
+- Public releases have it too, from the first one after 4.0.8 (the owner's decision, 28 December 2026). `ci/publish.sh` puts it in through
+  `ci/with-slate.sh` and publishes nothing without it, so a release is made on this PC. README.md credits its word lists.
+- No release with Slate before the owner has said that it types properly on the phone. It had only been in the simulator by then.
+- 4.0.8 and older are offered without it: an update to one of those removes the keyboard. Until the next release the owner updates from this PC.
 - If the bundle ID or `Payload/LiveContainer.app` ever changes, the keyboard has to be rebuilt to match.
 
 ## The phone's log
