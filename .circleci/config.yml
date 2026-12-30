@@ -1,0 +1,84 @@
+# Builds and tests Tandem on CircleCI's free Macs (30,000 credits a month, 200 a minute). AGENTS.md, "Build, test and release".
+# Started by hand only, with what = all, tandem or updater: a push starts nothing, so it costs nothing.
+version: 2.1
+
+parameters:
+  what:
+    type: enum
+    enum: [nothing, all, tandem, updater]
+    default: nothing
+
+commands:
+  code:
+    steps:
+      - checkout
+      # CircleCI turns every GitHub address into one that needs a key; the submodules are public
+      - run: git config --global --unset-all url."ssh://git@github.com".insteadOf || true
+
+jobs:
+  updater:
+    macos:
+      xcode: 27.3.0 # as SideStore's own builds
+    resource_class: m4pro.medium
+    steps:
+      - code
+      - run:
+          name: Build the updater
+          command: bash ci/updater/build.sh
+          no_output_timeout: 30m
+      - store_artifacts:
+          path: build/out
+      - persist_to_workspace:
+          root: build/out
+          paths: ["updater-*"]
+  tandem:
+    parameters:
+      fresh:
+        type: boolean
+        default: false
+    macos:
+      xcode: 26.6.0
+    resource_class: m4pro.medium
+    steps:
+      - code
+      - when:
+          condition: << parameters.fresh >>
+          steps:
+            - attach_workspace:
+                at: build/updater
+            - run:
+                name: Take the updater that was just built
+                command: |
+                  . ci/updater/version
+                  echo "{\"build\":$BUILD,\"url\":\"file://$PWD/build/updater/updater-$BUILD.zip\",\"sha256\":\"$(cut -c1-64 "build/updater/updater-$BUILD.sha256")\"}" > updater.json
+                  cat updater.json
+      - run:
+          name: Build and test
+          command: bash ci/codemagic.sh
+          no_output_timeout: 30m
+      - store_artifacts:
+          path: build/out/Tandem.ipa
+      - store_artifacts:
+          path: build/out/permissions.json
+      - store_artifacts:
+          path: build/out/results.zip
+
+workflows:
+  all:
+    when:
+      equal: [all, << pipeline.parameters.what >>]
+    jobs:
+      - updater
+      - tandem:
+          fresh: true
+          requires: [updater]
+  tandem:
+    when:
+      equal: [tandem, << pipeline.parameters.what >>]
+    jobs:
+      - tandem
+  updater:
+    when:
+      equal: [updater, << pipeline.parameters.what >>]
+    jobs:
+      - updater
