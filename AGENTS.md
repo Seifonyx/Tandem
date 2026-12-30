@@ -191,6 +191,11 @@ Ask before deleting anything in the phone's container.
 - WireGuard greets it again some 20 seconds after it was opened, so a renewal waits (`waitForWireGuard`).
 - First renewal without the PC: 30 December 2026, 16:16, build 2, Tandem alone. Build 3 renews its parts as well (`useMainProfile`). What is on the phone:
   the profiles' dates over the cable (`MisagentService.copy_all`), never only what the updater shows.
+- Without Wi-Fi (`TandemMobile.swift`, build 6): on mobile data iOS lets nothing new in to its installer, whatever the VPN; in Airplane Mode it does
+  (read from iLoader X's and BariStore's code, not yet seen on this phone). WireGuard stops in Airplane Mode, Clash Mi goes on: `ci/updater/clash-mi.yaml`.
+  sing-box and Karing have taken the needed setting (`loopback_address`) out of their App Store versions. So: everything from Apple first, then Airplane Mode for
+  the installing. "Refresh All Apps" comes back in between, so a shortcut can switch: refresh, Airplane Mode on, refresh, Airplane Mode off.
+  The log says `[Tandem] mobile: ...` and `[Tandem] who answers, Wi-Fi off: ...`. Newer versions of apps wait for Wi-Fi.
 - `ALTAppGroups` in an app's Info.plist is how it finds the storage it shares with its widget (Setpoint). SideStore no longer writes it, build 4 does.
 - `planWarnings`: iOS itself says when Tandem runs out, 2 days and 12 hours before. A renewal doesn't change the profile inside Tandem, so from
   4.0.10 on the day comes from the updater's `TandemUpdater/widget_data.json` in the app group when that one is later.
