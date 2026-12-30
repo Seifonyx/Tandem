@@ -185,6 +185,12 @@ Ask before deleting anything in the phone's container.
   installed from their source in it once before it renews them.
 - Extensions are always kept (`keepAll`): SideStore otherwise takes away those it doesn't know, and Slate is one.
 - It reaches the phone's installer through WireGuard and `SideStore.conf`: LocalDevVPN was in no App Store on 30 December 2026.
+- iOS 26.4 and later close the old (lockdown) way to an app on the phone itself: `Broken pipe`. It needs a RemotePairing file (`identifier`, `public_key`,
+  `private_key`), made on this PC over the cable without a question on the phone (`com.apple.dt.remotepairingdeviced.lockdown`). Put into
+  `Documents/SideStore/Documents/ALTPairingFile.mobiledevicepairing`, the updater takes it in at its next start. The PC's copy is in `build/pairing` (never online).
+- WireGuard greets it again some 20 seconds after it was opened, so a renewal waits (`waitForWireGuard`).
+- First renewal without the PC: 30 December 2026, 16:16, build 2, Tandem alone. Build 3 renews its parts as well (`useMainProfile`). What is on the phone:
+  the profiles' dates over the cable (`MisagentService.copy_all`), never only what the updater shows.
 - `planWarnings`: iOS itself says when Tandem runs out, 2 days and 12 hours before.
 - Not proven on a phone: that such a copy loads, above all in the background (`hookDlopen`).
 - The PC's own signing tool: SideSign's CLI in Ubuntu, `~/updater/SideSign`, built with a stand-in for its emulator (`~/updater/AnisetteKit`).

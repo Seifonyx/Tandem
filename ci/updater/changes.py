@@ -217,6 +217,42 @@ private struct AppleIDStep: View {
         putAltStoreDatabaseBack()
         let fileManager = FileManager.default
 """),
+    # Each part inside Tandem (the keyboard, the widget, the one that runs apps beside each other) has a profile of its own. SideStore looked for
+    # them in the updater's folder, found none and renewed Tandem alone (30 December 2026), so they would have stopped a week after the install.
+    ("AltStore/Core/Model/DatabaseManager/DatabaseManager.swift", """            installedApp.appExtensions = installedExtensions
+""", """            installedApp.appExtensions = installedExtensions
+            let parts = localAppBundle.appExtensions
+            installedApp.useMainProfile = !parts.isEmpty && parts.allSatisfy {
+                ($0.entitlements[ALTEntitlement.applicationIdentifier] as? String)?.hasSuffix(Bundle.Info.activeBundleIdentifier) ?? false
+            }
+            debugLog("[Tandem] parts inside that are renewed too: \\(installedApp.useMainProfile ? 0 : parts.count)")
+"""),
+    # WireGuard only greets the updater again some 20 seconds after it was opened, and a renewal before that failed at once
+    ("SideStore/Core/DeviceApi/MinimuxerWrapper.swift", """public func ensureMinimuxerReady() async throws {
+""", """/// Nothing that only the person can mend, such as a connection that is off.
+private func isWorthWaiting(for error: MinimuxerError) -> Bool {
+    switch error {
+    case .noVPN, .invalidVPN, .noConnection, .invalidPairing: return false
+    default: return true
+    }
+}
+
+private func waitForWireGuard() async {
+    guard UserDefaults.standard.enableEMPforWireguard, !CellularRefreshManager.shared.isEnabled else { return }
+    let start = Date()
+    var hasWaited = false
+    while !Task.isCancelled, Date().timeIntervalSince(start) < 30 {
+        guard case .failure(let error) = await isMinimuxerReady(), isWorthWaiting(for: error) else { break }
+        hasWaited = true
+        try? await Task.sleep(nanoseconds: 1_000_000_000)
+        await bindConnectionConfig()
+    }
+    if hasWaited { debugLog("[Tandem] waited \\(Int(Date().timeIntervalSince(start))) s for WireGuard") }
+}
+
+public func ensureMinimuxerReady() async throws {
+    await waitForWireGuard()
+"""),
 ]
 
 root = pathlib.Path(sys.argv[1])

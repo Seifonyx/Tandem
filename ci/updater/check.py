@@ -26,6 +26,8 @@ with zipfile.ZipFile(path) as file:
     magic, processor, _, kind = struct.unpack_from("<4I", program)
     check("a library for iPhones", (magic, processor, kind) == (0xFEEDFACF, 0x0100000C, 6))
     check("its data is apart from AltStore's", b"[Tandem] AltStore's database has its own name again" in program)
+    check("the parts inside Tandem are renewed", b"[Tandem] parts inside that are renewed too: " in program)
+    check("it waits for WireGuard", b"[Tandem] waited " in program)
     print(f"SideStore {info.get('CFBundleShortVersionString')}, iOS {info.get('MinimumOSVersion')} and later, {len(names)} files, {len(program) // 1024} KB program")
 print(f"updater checks: {checks - len(wrong)} of {checks} right -- {'FAIL' if wrong else 'PASS'}")
 for what in wrong: print("  wrong:", what)
