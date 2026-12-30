@@ -48,7 +48,7 @@ enum TandemUpdates
     static func isWaiting() async -> Bool
     {
         self.offer = nil
-        guard TandemNetwork.hasWiFi, let installed = ALTApplication(fileURL: Bundle.Info.activeBundleURL)?.version else { return false }
+        guard TandemNetwork.hasWiFi, let installed = NSDictionary(contentsOf: Bundle.Info.activeBundleURL.appendingPathComponent("Info.plist"))?["CFBundleShortVersionString"] as? String else { return false }
         do
         {
             var request = URLRequest(url: TandemOffer.list, timeoutInterval: 20)
@@ -83,7 +83,7 @@ enum TandemUpdates
             {
                 let data = try Data(contentsOf: ipa, options: .mappedIfSafe)
                 guard Int64(data.count) == offer.size else { return false }
-                return try offer.sha256.map { wanted in SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() == wanted } ?? true
+                return offer.sha256.map { wanted in SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() == wanted } ?? true
             }.value
             guard isWhole else { throw URLError(.cannotDecodeContentData) }
             debugLog("[TandemUpdates] Tandem \(offer.version) is loaded and whole, it is installed now")
