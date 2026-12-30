@@ -165,7 +165,7 @@ final class Home: UIViewController {
             let covers = view.subviews.filter { $0 is StageSleeper }.count
             if covers > 0 { covered.insert(name) }
             let fills = !view.isHidden && view.alpha == 1 && view.transform.isIdentity && view.frame == host.bounds
-            parts.append("\(name):\(view.isHidden ? "hidden" : fills ? "shown" : "moving"),touches \(content.touches),layouts \(content.layouts),opens \(opens[name] ?? 0),covers \(covers),covered \(covered.contains(name) ? 1 : 0),behind \(app.appSceneVC.isSaidHidden ? 1 : 0)")
+            parts.append("\(name):\(view.isHidden ? "hidden" : fills ? "shown" : "moving"),touches \(content.touches),layouts \(content.layouts),opens \(opens[name] ?? 0),covers \(covers),covered \(covered.contains(name) ? 1 : 0),behind \(app.appSceneVC.isSaidHidden ? 1 : 0),rests \(app.appSceneVC.isResting ? 1 : 0)")
         }
         parts.append("home \(homeTouches)")
         parts.append("bar \(view.window?.windowScene?.statusBarManager?.statusBarStyle.rawValue ?? -1)")

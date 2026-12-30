@@ -166,6 +166,26 @@ final class SwitchingTests: XCTestCase {
         waitUntil("Music knows that it is seen") { self.count("behind", "Music") == 0 && self.count("behind", "Browser") == 1 }
     }
 
+    /// Both may rest. Music plays, so only Browser does, and it is back before it is seen again.
+    func testAnAppRestsWhileItIsHidden() {
+        app.terminate()
+        app.launchArguments = ["-TDRestingApps", "(Music, Browser)", "-TDRestPatience", "2"]
+        app.launch()
+        openTwo()
+        XCTAssertEqual(count("rests", "Browser"), 0)
+        pull()
+        waitFor("Music")
+        waitUntil("Browser rests") { self.count("rests", "Browser") == 1 }
+        XCTAssertEqual(count("rests", "Music"), 0)
+        pull()
+        waitFor("Browser")
+        waitUntil("Browser is back") { self.count("rests", "Browser") == 0 && self.count("covers", "Browser") == 0 }
+        sleep(4)
+        XCTAssertEqual(count("rests", "Music"), 0, "Music plays")
+        XCTAssertEqual(count("rests", "Browser"), 0)
+        nothingNoticed(["Music", "Browser"])
+    }
+
     func testPullAndHoldOpensTheSwitcher() {
         openTwo()
         pull(0.3, velocity: .slow, hold: 1)

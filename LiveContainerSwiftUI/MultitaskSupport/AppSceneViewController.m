@@ -390,6 +390,14 @@
     });
 }
 
+/// Tells the app that it left the screen, as iOS tells any app, or that it is back. Only for one the person lets rest while it is hidden.
+- (void)setResting:(BOOL)resting {
+    [self.presenter.scene updateSettingsWithBlock:^(UIMutableApplicationSceneSettings *settings) {
+        settings.foreground = !resting;
+        if(!resting) settings.deactivationReasons = 0;
+    }];
+}
+
 - (void)setBackgroundNotificationEnabled:(bool)enabled {
     if(self.usesHostingControllerAPI) {
         /// Issue with new API: FBSSceneObserver takes priority over to send UIApplicationWillResignActiveNotification regressed #942,

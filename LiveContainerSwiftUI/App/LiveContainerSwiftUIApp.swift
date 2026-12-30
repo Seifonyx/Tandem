@@ -15,6 +15,7 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
         if #available(iOS 16.0, *) {
             StageManager.registerDefaults()
         }
+        BackupManager.cleanUp()
         UpdateInstaller.cleanUp()
         let places = Set([LCPath.bundlePath, LCPath.lcGroupBundlePath]), tweaks = Set([LCPath.tweakPath, LCPath.lcGroupTweakPath])
         let inside = { (folder: URL) in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] }

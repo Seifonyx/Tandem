@@ -343,6 +343,47 @@ final class WebsiteTests: XCTestCase {
         picture("website with uBlock Origin Lite")
     }
 
+    /// A file the phone can't show, and one the page made itself.
+    func testAFileIsDownloadedAndCanBeSaved() {
+        open("http://localhost:8765/files.html?t=\(UUID().uuidString)")
+        for (link, file) in [("Get notes", "notes.bin"), ("Get made", "made here.txt")] {
+            waitFor("files page")
+            app.webViews.links[link].tap()
+            if !app.staticTexts["\(file) is ready"].waitForExistence(timeout: 20) {
+                picture("no \(file)")
+                XCTFail("no \(file), only \(app.staticTexts.allElementsBoundByIndex.prefix(20).map(\.label))")
+            }
+        }
+        picture("website download")
+        app.buttons["Save"].firstMatch.tap()
+        sleep(4)
+        picture("website download being saved")
+    }
+
+    func testFindingAWordAndTheSizeOfTheText() {
+        open("http://localhost:8765/reading.html?t=\(UUID().uuidString)")
+        waitFor("ads page")
+        let before = app.webViews.staticTexts["ads page"].frame.height
+        pick("Text size")
+        app.buttons["Larger"].tap()
+        app.buttons["Larger"].tap()
+        XCTAssertTrue(app.buttons["130%"].waitForExistence(timeout: 5))
+        picture("website text size")
+        app.buttons["Done"].tap()
+        let larger = app.webViews.staticTexts["ads page"].frame.height
+        XCTAssertGreaterThan(larger, before * 1.15)
+        app.terminate()
+        app.launch()
+        waitFor("ads page")
+        XCTAssertEqual(app.webViews.staticTexts["ads page"].frame.height, larger, accuracy: 1, "it isn't kept")
+        pick("Find on this page")
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8) || app.textFields.firstMatch.exists, "nowhere to type what to find")
+        app.typeText("Buy")
+        sleep(2)
+        picture("website find on page")
+    }
+
     func testASiteThatCannotBeReachedSaysSo() {
         open("http://localhost:8799/index.html")
         XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 20))

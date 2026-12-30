@@ -50,6 +50,7 @@ final class UpdateManager: ObservableObject {
     /// Every hour at most, when Tandem comes on screen.
     func checkIfDue() async {
         OwnInstallNotice.shared.look()
+        RenewalStatus.shared.look()
         if Date().timeIntervalSince(lastCheck) > 3600 { await check() }
         if UserDefaults.standard.bool(forKey: Self.automaticKey), DataManager.shared.model.apps.contains(where: { $0.appInfo.updateOrigin != nil }) {
             await UpdateBackground.askToNotify()
@@ -174,7 +175,7 @@ final class UpdateManager: ObservableObject {
 
     /// Added websites get what a new Tandem brings for them. One that is open gets it when it is closed.
     private func renewWebsites() async {
-        guard installing == nil, DataManager.shared.model.multiLCStatus != 2 else { return }
+        guard installing == nil, !BackupManager.isBusy, DataManager.shared.model.multiLCStatus != 2 else { return }
         for app in DataManager.shared.model.apps where Websites.isOld(app) && !isRunning(app) {
             let id: String = app.appInfo.relativeBundlePath
             guard !failed.contains(id), installing == nil else { continue }
@@ -221,7 +222,7 @@ final class UpdateManager: ObservableObject {
     /// False when another update was being installed.
     @discardableResult
     func run(_ update: Update, onlyWiFi: Bool = false) async throws -> Bool {
-        guard installing == nil else { return false }
+        guard installing == nil, !BackupManager.isBusy else { return false }
         guard !isRunning(update.app) else { throw UpdateProblem.running(update.app.displayName) }
         installing = update.id
         defer { installing = nil }
@@ -281,11 +282,11 @@ final class UpdateManager: ObservableObject {
 
 /// The half minute iOS allows after Tandem is left. Not given back in time, iOS would close Tandem and every app in it.
 @MainActor
-private final class ExtraTime {
+final class ExtraTime {
     private var id = UIBackgroundTaskIdentifier.invalid
 
     init() {
-        id = UIApplication.shared.beginBackgroundTask(withName: "Tandem update") { [weak self] in self?.giveBack() }
+        id = UIApplication.shared.beginBackgroundTask(withName: "Tandem") { [weak self] in self?.giveBack() }
     }
 
     func giveBack() {
@@ -306,6 +307,7 @@ struct UpdatesSection: View {
 
     var body: some View {
         OwnInstallRow()
+        RenewalRow()
         if !manager.updates.isEmpty || manager.own != nil || !unlinked.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {

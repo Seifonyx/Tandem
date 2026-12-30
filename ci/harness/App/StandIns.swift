@@ -65,6 +65,12 @@ public final class AppSceneViewController: UIViewController {
     func startedAnew() {}
     let playerNote = ""
     func setHidden(_ isHidden: Bool) { isSaidHidden = isHidden }
+    /// Music plays all the time.
+    var isPlaying: Bool? { bundleId == "Music" }
+    let saysWhenItPlays = true
+    var workSoFar: Double? { 1 }
+    private(set) var isResting = false
+    func setResting(_ rests: Bool) { isResting = rests }
 }
 
 /// The inside of a stand-in app.

@@ -36,6 +36,8 @@ typedef struct {
     uint32_t hidden;
     /// Whether iOS knows that a tap on what it plays opens Tandem (TD_PLAYER_...).
     uint32_t player;
+    /// Seconds of processor time it has used since it was opened.
+    double work;
 } TDAppState;
 
 #endif
