@@ -3,6 +3,9 @@ import pathlib, sys
 
 INTENT = "AltStore/Intents/App Intents/RefreshAllAppsIntent.swift"
 
+ONBOARDING = "SideStore/Views/Onboarding/OnboardingView.swift"
+ERRORS = "SideStore/Core/Operations/Errors/OperationError.swift"
+
 CHANGES = [
     # A sign-in that Apple refuses is tried 6 times at most, not 40: more could get the person's Apple account locked.
     ("Dependencies/SideSign/Sources/Anisette/SignInFailover.swift",
@@ -40,6 +43,118 @@ CHANGES = [
     func renew(_ installedApps: [InstalledApp]) async throws
     {
 """),
+    # The certificate that Tandem and the other apps are signed with (XPCClient.m hands it over). Without it the sign-in offers to cancel
+    # that one and make another, and every app signed with it would stop opening.
+    ("SideStore/Core/Auth/Flows/CertificateProvisioningFlow.swift",
+     """        if let mainBundleCertSerial = mainBundleCertSerial,
+           let certificate = portalCertificates""",
+     """        func bare(_ serial: String) -> Substring { serial.lowercased().drop { $0 == "0" } }
+        if let data = UserDefaults.standard.data(forKey: "TDCertificateData") {
+            do {
+                var cert = try ALTCertificate(p12Data: data, password: UserDefaults.standard.string(forKey: "TDCertificatePassword") ?? "")
+                if let certificate = portalCertificates.first(where: { bare($0.serialNumber) == bare(cert.serialNumber) }) {
+                    cert.machineIdentifier = certificate.machineIdentifier
+                    debugLog("[Tandem] signs with the certificate that Tandem has")
+                    return cert
+                }
+                debugLog("[Tandem] Apple no longer has the certificate that Tandem has")
+            } catch {
+                debugLog("[Tandem] the certificate that Tandem has can't be read: \\(error.localizedDescription)")
+            }
+        }
+
+        if let mainBundleCertSerial = mainBundleCertSerial,
+           let certificate = portalCertificates"""),
+    # Never in a log, also if a later version writes all its settings into one
+    ("AltStore/Core/Extensions/UserDefaults+AltStore.swift", """!key.hasPrefix("Apple") && !key.hasPrefix("NS")""",
+     """!key.hasPrefix("TDCertificate") && !key.hasPrefix("LCCertificate") && !key.hasPrefix("Apple") && !key.hasPrefix("NS")"""),
+    # LocalDevVPN was gone from every App Store looked at on 30 December 2026. WireGuard is there, and SideStore.conf fits it.
+    ("AltStore/Core/Extensions/UserDefaults+AltStore.swift",
+     "#keyPath(UserDefaults.enableEMPforWireguard): false", "#keyPath(UserDefaults.enableEMPforWireguard): true"),
+    (ERRORS, """            return NSLocalizedString("Make sure LocalDevVPN is connected and running!", comment: "")""",
+     """            return NSLocalizedString("Switch on the connection in WireGuard, then try again.", comment: "")"""),
+    (ONBOARDING, "https://apps.apple.com/app/localdevvpn/id6755608044", "https://apps.apple.com/app/wireguard/id1441195209"),
+    (ONBOARDING, """                Text(NSLocalizedString("LocalDevVPN", comment: ""))
+""", """                Text(verbatim: "WireGuard")
+"""),
+    (ONBOARDING, "SideStore communicates with on-device services over a local loopback VPN. Enable LocalDevVPN before verifying.",
+     "Your iPhone only installs apps that come over a connection. WireGuard makes one from the iPhone to itself. It stays on the iPhone, and your internet doesn't go through it.\\n\\n1. Get WireGuard.\\n2. Add the connection: choose WireGuard in the list that opens.\\n3. Switch it on in WireGuard, then come back here."),
+    (ONBOARDING, """UIImage(named: "LocalDevVPN")""", """UIImage(named: "WireGuard")"""),  # there is none, so it shows a plain picture
+    (ONBOARDING, "LocalDevVPN is connected.", "The connection is on."),
+    (ONBOARDING, """                    SwiftUI.Button(action: verifyVPN) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "bolt.horizontal.fill")
+                            Text(NSLocalizedString("Verify VPN", comment: ""))
+""", """                    SwiftUI.Button(action: { UIApplication.shared.open(appStoreURL) }) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "arrow.down.app")
+                            Text(verbatim: "Get WireGuard")
+                        }
+                        .font(.headline)
+                        .foregroundColor(.accentColor)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .background(.ultraThinMaterial)
+                        .cornerRadius(12)
+                    }
+                    #if !os(tvOS)
+                    if #available(iOS 16, *), let connection = TandemConnection.file {
+                        ShareLink(item: connection) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "plus.circle")
+                                Text(verbatim: "Add the connection")
+                            }
+                            .font(.headline)
+                            .foregroundColor(.accentColor)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 14)
+                            .background(.ultraThinMaterial)
+                            .cornerRadius(12)
+                        }
+                    }
+                    #endif
+                    SwiftUI.Button(action: verifyVPN) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "bolt.horizontal.fill")
+                            Text(verbatim: "Check it")
+"""),
+    # it was only shown with LocalDevVPN missing, and there is a button for WireGuard above now
+    (ONBOARDING, "                        if !isInstalled {\n", "                        if false {\n"),
+    (ONBOARDING, """        if isInstalled {
+            errorMessage = nil
+            UIApplication.shared.open(vpnConnectURL, options: [:]) { success in
+                if !success {
+                    errorMessage = NSLocalizedString("LocalDevVPN is not installed on this device.", comment: "")
+                }
+            }
+        } else {
+            UIApplication.shared.open(vpnConnectURL, options: [:]) { success in
+                if !success {
+                    errorMessage = NSLocalizedString("LocalDevVPN is not installed on this device.", comment: "")
+                }
+            }
+        }
+""", """        if isInstalled {
+            errorMessage = nil
+            UIApplication.shared.open(vpnConnectURL)
+        } else {
+            errorMessage = "The connection is off. Switch it on in WireGuard, then come back."
+        }
+"""),
+    (ONBOARDING, """private struct AppleIDStep: View {
+""", """/// The connection as a file for WireGuard, which shows it by the file's name.
+private enum TandemConnection {
+    static let file: URL? = {
+        guard let inside = Bundle.main.url(forResource: "SideStore", withExtension: "conf") else { return nil }
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("Tandem.conf")
+        try? FileManager.default.removeItem(at: copy)
+        do { try FileManager.default.copyItem(at: inside, to: copy) } catch { return inside }
+        return copy
+    }()
+}
+
+private struct AppleIDStep: View {
+"""),
 ]
 
 root = pathlib.Path(sys.argv[1])
@@ -49,5 +164,10 @@ for name, before, after in CHANGES:
     if text.count(before) != 1: sys.exit(f"{name}: found {text.count(before)} times: {before}")
     path.write_text(text.replace(before, after), encoding="utf-8")
     print(f"changed {name}")
+# the same words in two of the errors
+path = root / ERRORS
+text, words = path.read_text(encoding="utf-8"), "Please make sure LocalDevVPN is connected and running properly."
+if text.count(words) != 2: sys.exit(f"{ERRORS}: found {text.count(words)} times: {words}")
+path.write_text(text.replace(words, "Switch on the connection in WireGuard, then try again."), encoding="utf-8")
 with open(root / INTENT, "a", encoding="utf-8") as file: file.write((pathlib.Path(__file__).parent / "TandemUpdates.swift").read_text(encoding="utf-8"))
 print("added TandemUpdates")

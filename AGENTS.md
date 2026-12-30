@@ -173,6 +173,9 @@ Ask before deleting anything in the phone's container.
 - `ci/updater/build.sh` builds it (Bitrise's workflow `updater`): LiveContainer's SideStore at the commit in `ci/updater/version`, `changes.py` on top, and
   `as_library.py` makes the program loadable. `BUILD` counts up with each one offered. `into_app.py` puts the one `updater.json` names into Tandem.
 - `TandemUpdates.swift` in it: "Refresh All Apps" installs newer versions too, other apps first, Tandem last because iOS closes it for that.
+- It signs with the certificate Tandem already has: `XPCClient.m` hands it over in memory, `changes.py` uses it when Apple still lists it. Otherwise
+  the sign-in offers to cancel that one, and every app signed with it would stop opening.
+- It reaches the phone's installer through WireGuard and `SideStore.conf`: LocalDevVPN was in no App Store on 30 December 2026.
 - `planWarnings`: iOS itself says when Tandem runs out, 2 days and 12 hours before.
 - Not proven on a phone: that such a copy loads, above all in the background (`hookDlopen`).
 - The PC's own signing tool: SideSign's CLI in Ubuntu, `~/updater/SideSign`, built with a stand-in for its emulator (`~/updater/AnisetteKit`).

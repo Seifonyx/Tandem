@@ -38,6 +38,12 @@ void installSideStoreHooks(void);
     // Tandem: what it tells Apple can be mended without a new version (UpdaterCopy.swift). A value chosen in its settings goes first.
     NSDictionary *mended = [NSDictionary dictionaryWithContentsOfFile:[NSHomeDirectory() stringByAppendingPathComponent:@"TandemUpdater/settings.plist"]];
     if (mended.count) [NSUserDefaults.standardUserDefaults registerDefaults:mended];
+    // Tandem: the certificate it signs with, so the updater needs no other. Only in memory (ci/updater/changes.py uses it).
+    NSUserDefaults *shared = NSUserDefaults.lcSharedDefaults ?: [[NSUserDefaults alloc] initWithSuiteName:LCSharedUtils.appGroupID];
+    NSData *certificate = [shared dataForKey:@"LCCertificateData"];
+    if (certificate) [NSUserDefaults.standardUserDefaults registerDefaults:@{
+        @"TDCertificateData": certificate, @"TDCertificatePassword": [shared stringForKey:@"LCCertificatePassword"] ?: @""
+    }];
 
     installSideStoreHooks();
     
