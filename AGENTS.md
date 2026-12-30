@@ -192,12 +192,13 @@ Ask before deleting anything in the phone's container.
 - First renewal without the PC: 30 December 2026, 16:16, build 2, Tandem alone. Build 3 renews its parts as well (`useMainProfile`). What is on the phone:
   the profiles' dates over the cable (`MisagentService.copy_all`), never only what the updater shows.
 - Without Wi-Fi (`TandemMobile.swift`, build 6): on mobile data iOS lets nothing new in to its installer, whatever the VPN; in Airplane Mode it does
-  (read from iLoader X's and BariStore's code, not yet seen on this phone). WireGuard stops in Airplane Mode, Clash Mi goes on: `ci/updater/clash-mi.yaml`.
+  (seen on the phone, 30 December 2026). WireGuard stops in Airplane Mode, Clash Mi goes on: `ci/updater/clash-mi.yaml`.
   sing-box and Karing have taken the needed setting (`loopback_address`) out of their App Store versions. So: everything from Apple first, then Airplane Mode for
   the installing. "Refresh All Apps" comes back in between, so a shortcut can switch: refresh, Airplane Mode on, refresh, Airplane Mode off.
-  First try, 30 December 2026: with Clash Mi on for the internet part, the sign-in helpers (anisette) timed out one after another; it was reachable through
-  Clash Mi once the phone's networks changed (Airplane Mode, most likely). So Clash Mi is switched on only for the installing. On mobile data the phone's own
-  address took a call too: build 7 tries that in earnest (`isLetInDirectly`), which would need neither.
+  Clash Mi is on only for the installing: with it on for the internet part, the sign-in helpers (anisette) timed out one after another.
+  Proven with build 7 on 30 December 2026 on 5G: by hand at 18:00 (let in 15 s after it asked) and by a shortcut that started the updater
+  anew at 18:04 (51 s in all), 8 of 8 profiles each time. The shortcut: refresh, refresh, Clash Mi on, wait 3, Airplane Mode on, wait 5, refresh, Airplane
+  Mode off, Clash Mi off, WireGuard on. Without a VPN it doesn't work: on 127.0.0.1 and the tunnel's own address the call is taken, then hung up or left silent.
   The log says `[Tandem] mobile: ...` and `[Tandem] who answers, Wi-Fi off: ...`. Newer versions of apps wait for Wi-Fi.
 - `ALTAppGroups` in an app's Info.plist is how it finds the storage it shares with its widget (Setpoint). SideStore no longer writes it, build 4 does.
 - `planWarnings`: iOS itself says when Tandem runs out, 2 days and 12 hours before. A renewal doesn't change the profile inside Tandem, so from
