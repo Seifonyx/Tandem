@@ -37,7 +37,7 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - `TDNowPlaying.m`, in every open app: tells iOS that what plays belongs to Tandem. An app goes by its own name (com.spotify.client), which isn't installed, so a
   tap on the name in iOS's player opened nothing. For web pages WebKit gets the name through `presentingApplicationAuditToken` (iOS 18.4) and a changed answer to
   `bundleProxyWithAuditToken:`; the token stays the app's own, or the sound would follow Tandem's state. iOS doesn't tell Tandem that it was opened by such
-  a tap, so the app that was last on screen shows. The log says `left with Vesper, its player opens Tandem`. Not seen on the phone yet.
+  a tap, so the app that was last on screen shows. The log says `left with Vesper, its player opens Tandem`. Confirmed on the phone on 30 December 2026.
 - `keepHandle` looks once a second whether the handle is on top, and says what was over it.
 - With one app open a tap on the handle switches (`jump`): the phone's log of 26 December 2026 had five visits to the switcher with one card.
 - `StageRefresh` counts the pictures of every movement. The log says `moved with 48 pictures, 0 late, the longest took 9 ms`: late means over
@@ -210,7 +210,9 @@ Ask before deleting anything in the phone's container.
   The log says `[Tandem] mobile: ...` and `[Tandem] who answers, Wi-Fi off: ...`. Newer versions of apps wait for Wi-Fi.
 - `TandemProgress.swift` (build 9): a panel with the five steps while an app is installed. iOS closes Tandem at the last one, so the updater writes
   `TandemUpdater/installing.json` in the app group and leaves two notifications (after 4 and 60 seconds). `WidgetShared/OwnInstall.swift` tells how it ended:
-  each installation lies in a folder with a new name. Tandem says it above the apps, its widget (if there is one) by a notification. Not seen on the phone yet.
+  each installation lies in a folder with a new name. Tandem says it above the apps, its widget (if there is one) by a notification. Confirmed on the phone with 4.0.12 on 30 December 2026 (not the widget's part).
+- A green tile tapped while iOS replaces Tandem says `com.apple.extensionKit.errorDomain error 2` (once, 30 December 2026, 9:00 PM, install began 8:59:56). Likely
+  because its helper is replaced too; two recorded taps afterwards, one with Tandem closed, worked. Look again if it comes without an update.
 - Installing a newer Tandem without Wi-Fi goes the same way as a renewal: `SendAppOperation` waits for Airplane Mode. The .ipa gets to the phone as a draft release
   (only seen when signed in to GitHub): the chat takes 30 MB at most.
 - `ALTAppGroups` in an app's Info.plist is how it finds the storage it shares with its widget (Setpoint). SideStore no longer writes it, build 4 does.
@@ -218,7 +220,8 @@ Ask before deleting anything in the phone's container.
   4.0.10 on the day comes from the updater's `TandemUpdater/widget_data.json` in the app group when that one is later.
 - Proven on the phone on 30 December 2026: a copy fetched, signed and opened by itself (builds 2 and 3), and at 16:32 all six parts of Tandem renewed
   at the first tap (build 3). At 16:50 Shortcuts renewed Tandem and Setpoint by itself (the updater had been opened 7 minutes before).
-  Not yet: the same after Tandem was closed, and installing a newer Tandem.
+  Installing a newer Tandem: 4.0.11 on mobile data at 19:08, 4.0.12 on Wi-Fi at 20:59, both on 30 December 2026.
+  Not yet: a renewal by Shortcuts long after Tandem was closed (the 7:00 run).
 - GitHub shows a new `updater.json` up to 5 minutes late: an updater offered just before Tandem is opened isn't seen until it is opened again.
 - The PC's own signing tool: SideSign's CLI in Ubuntu, `~/updater/SideSign`, built with a stand-in for its emulator (`~/updater/AnisetteKit`).
 - SideStore takes no contributions written by an AI: never open a pull request there.
