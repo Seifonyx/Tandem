@@ -2,6 +2,9 @@
 
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
+## 4.1.1
+- Update installs a new Tandem on the iPhone itself. It opened AltStore before.
+
 ## 4.1.0
 - Backup: your apps, what is in them, their sign-ins and Tandem's settings in one file that only your password opens. Settings, Backup. Restoring shows what is in it first, and changes everything or nothing.
 - Above your apps you see when Tandem was last renewed and until when it opens, or why a renewal didn't work. If the daily one doesn't run, you get a message.

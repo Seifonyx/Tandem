@@ -255,12 +255,26 @@ final class UpdateManager: ObservableObject {
         error is UpdateProblem || error is CancellationError || error is URLError || !UIApplication.shared.isProtectedDataAvailable
     }
 
-    /// Hands Tandem's own update to AltStore. False when it didn't open.
+    /// The updater inside Tandem installs it (ci/updater/TandemAsk.swift), and AltStore only when there is none. False when that didn't open.
     func updateTandem(_ entry: UpdateEntry) async -> Bool {
+        if UserDefaults.sideStoreExist(), let group = LCSharedUtils.appGroupPath(), Self.ask(in: group) {
+            log("Tandem \(entry.version) handed to its own updater")
+            LCUtils.openSideStore()
+            // it may be open already
+            CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName("io.github.seifonyx.tandem.update" as CFString), nil, nil, true)
+            return true
+        }
         guard let link = UpdateRules.storeLink(entry.url, format: LCUtils.storeInstallURLScheme()) else { return false }
         let isOpened = await UIApplication.shared.open(link)
         log("Tandem \(entry.version) handed to the store: \(isOpened)")
         return isOpened
+    }
+
+    /// The person tapped Update, so the updater needn't ask again. It counts for two minutes.
+    private static func ask(in group: URL) -> Bool {
+        let folder = group.appendingPathComponent("TandemUpdater", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return (try? Data().write(to: folder.appendingPathComponent("wanted"))) != nil
     }
 
     func ignore(_ update: Update) {
