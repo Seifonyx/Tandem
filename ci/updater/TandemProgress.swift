@@ -53,6 +53,14 @@ final class TandemProgress
         try? await Task.sleep(nanoseconds: 3_000_000_000)
     }
 
+    /// A newer Tandem is on its way from the internet. Nil: it isn't any more.
+    static func loads(_ version: String?)
+    {
+        guard self.latest == nil else { return }
+        guard let version else { return self.panel.hide() }
+        self.panel.show(String(format: NSLocalizedString("Installing %@", comment: ""), "Tandem \(version)"), NSLocalizedString("Loading it from the internet", comment: ""), 0.05)
+    }
+
     /// While the person has to switch on Airplane Mode.
     static func waits(_ isWaiting: Bool)
     {

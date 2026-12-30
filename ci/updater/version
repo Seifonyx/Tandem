@@ -1,4 +1,4 @@
 # Counts up with every updater that is offered (updater.json, UpdaterRules.swift).
-BUILD=11
+BUILD=12
 # LiveContainer/SideStore, 29 December 2026: "apply signing in fix by BariStore"
 CODE=41ced8cb3cad5d4499017b536a99a86bd9a80a9b

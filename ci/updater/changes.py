@@ -221,6 +221,7 @@ private struct AppleIDStep: View {
     func migrateDatabaseFiles() async {
         putAltStoreDatabaseBack()
         TandemTidy.start()
+        TandemAsk.start()
         let fileManager = FileManager.default
 """),
     # Each part inside Tandem (the keyboard, the widget, the one that runs apps beside each other) has a profile of its own. SideStore looked for
@@ -487,6 +488,6 @@ path = root / ERRORS
 text, words = path.read_text(encoding="utf-8"), "Please make sure LocalDevVPN is connected and running properly."
 if text.count(words) != 2: sys.exit(f"{ERRORS}: found {text.count(words)} times: {words}")
 path.write_text(text.replace(words, "Switch on the connection in WireGuard, then try again."), encoding="utf-8")
-for name, added in (INTENT, "TandemUpdates"), (INTENT, "TandemOffer"), (CELLULAR, "TandemMobile"), (EXECUTOR, "TandemProgress"), (EXECUTOR, "TandemReport"):
+for name, added in (INTENT, "TandemUpdates"), (INTENT, "TandemOffer"), (INTENT, "TandemAsk"), (CELLULAR, "TandemMobile"), (EXECUTOR, "TandemProgress"), (EXECUTOR, "TandemReport"):
     with open(root / name, "a", encoding="utf-8") as file: file.write((pathlib.Path(__file__).parent / f"{added}.swift").read_text(encoding="utf-8"))
     print(f"added {added}")

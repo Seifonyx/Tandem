@@ -744,7 +744,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opens AltStore and closes your open apps. If it asks about app extensions, keep them."
+            "value" : "Needs Wi-Fi and WireGuard. Tandem closes for a moment, and a message tells you when it is ready."
           }
         }
       }
