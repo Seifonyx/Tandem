@@ -117,7 +117,10 @@ enum UpdaterCopy {
     /// iOS keeps the warnings itself, so they come even when Tandem isn't opened. Each renewal moves them.
     static func planWarnings() async {
         guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"), let data = try? Data(contentsOf: url),
-              let end = UpdaterRules.end(ofProfile: data) else { return }
+              let inside = UpdaterRules.end(ofProfile: data) else { return }
+        let renewals = LCSharedUtils.appGroupPath()?.appendingPathComponent("TandemUpdater/widget_data.json")
+        let renewed = renewals.flatMap { try? Data(contentsOf: $0) }.flatMap { UpdaterRules.end(ofRenewals: $0) }
+        let end = max(inside, renewed ?? inside)
         let center = UNUserNotificationCenter.current(), names = ["td.runsout.0", "td.runsout.1"]
         center.removePendingNotificationRequests(withIdentifiers: names)
         for (name, date) in zip(names.reversed(), UpdaterRules.warnings(end: end, now: Date()).reversed()) {
@@ -128,7 +131,7 @@ enum UpdaterCopy {
             let when = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
             try? await center.add(UNNotificationRequest(identifier: name, content: content, trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false)))
         }
-        log("Tandem opens until \(end)")
+        log("Tandem opens until \(end)\(end > inside ? ", renewed on the phone" : "")")
     }
 
     private static func log(_ message: String) { TandemLog.write("updater: \(message)") }

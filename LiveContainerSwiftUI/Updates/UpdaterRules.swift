@@ -50,6 +50,16 @@ enum UpdaterRules {
         return (list as? [String: Any])?["ExpirationDate"] as? Date
     }
 
+    /// The same day as the updater wrote it down (its widget_data.json). A renewal on the phone puts a new profile into iOS and leaves the one
+    /// inside Tandem as it was, so that one alone would warn of a day that no longer counts.
+    static func end(ofRenewals data: Data, app: String = "com.kdt.livecontainer") -> Date? {
+        struct Renewals: Decodable {
+            struct App: Decodable { var bundleIdentifier: String; var expirationDate: Date }
+            var allApps: [App]
+        }
+        return (try? JSONDecoder().decode(Renewals.self, from: data))?.allApps.first { $0.bundleIdentifier == app }?.expirationDate
+    }
+
     /// Two days before, and once more on the last day. Nothing that is over already.
     static func warnings(end: Date, now: Date) -> [Date] {
         [end.addingTimeInterval(-48 * 3600), end.addingTimeInterval(-12 * 3600)].filter { $0 > now }

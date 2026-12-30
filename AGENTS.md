@@ -192,8 +192,11 @@ Ask before deleting anything in the phone's container.
 - First renewal without the PC: 30 December 2026, 16:16, build 2, Tandem alone. Build 3 renews its parts as well (`useMainProfile`). What is on the phone:
   the profiles' dates over the cable (`MisagentService.copy_all`), never only what the updater shows.
 - `ALTAppGroups` in an app's Info.plist is how it finds the storage it shares with its widget (Setpoint). SideStore no longer writes it, build 4 does.
-- `planWarnings`: iOS itself says when Tandem runs out, 2 days and 12 hours before.
+- `planWarnings`: iOS itself says when Tandem runs out, 2 days and 12 hours before. A renewal doesn't change the profile inside Tandem, so from
+  4.0.10 on the day comes from the updater's `TandemUpdater/widget_data.json` in the app group when that one is later.
 - Proven on the phone on 30 December 2026: a copy fetched, signed and opened by itself (builds 2 and 3), and at 16:32 all six parts of Tandem renewed
-  at the first tap (build 3). Not yet: a renewal in the background from Shortcuts, and installing a newer version.
+  at the first tap (build 3). At 16:50 Shortcuts renewed Tandem and Setpoint by itself (the updater had been opened 7 minutes before).
+  Not yet: the same after Tandem was closed, and installing a newer Tandem.
+- GitHub shows a new `updater.json` up to 5 minutes late: an updater offered just before Tandem is opened isn't seen until it is opened again.
 - The PC's own signing tool: SideSign's CLI in Ubuntu, `~/updater/SideSign`, built with a stand-in for its emulator (`~/updater/AnisetteKit`).
 - SideStore takes no contributions written by an AI: never open a pull request there.

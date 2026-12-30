@@ -412,6 +412,9 @@ check("the file on GitHub is read", (try? JSONDecoder().decode(UpdaterOffer.self
 let lastDay = Date(timeIntervalSince1970: 1_798_000_000)
 let signedProfile = Data([0x30, 0x82, 0]) + (try! PropertyListSerialization.data(fromPropertyList: ["ExpirationDate": lastDay], format: .xml, options: 0)) + Data([1, 2, 3])
 check("the last day is read from the signed profile", UpdaterRules.end(ofProfile: signedProfile) == lastDay && UpdaterRules.end(ofProfile: Data("no".utf8)) == nil)
+let renewals = Data(#"{"activeApps":[],"lastUpdated":820335012,"allApps":[{"name":"Setpoint","bundleIdentifier":"app.setpoint.ios","expirationDate":1,"refreshedDate":1},{"name":"Tandem","bundleIdentifier":"com.kdt.livecontainer","expirationDate":820939810.5,"refreshedDate":820335010,"tintColorHex":null}]}"#.utf8)
+check("the last day after a renewal on the phone", UpdaterRules.end(ofRenewals: renewals) == Date(timeIntervalSinceReferenceDate: 820_939_810.5)
+    && UpdaterRules.end(ofRenewals: renewals, app: "another") == nil && UpdaterRules.end(ofRenewals: Data("{}".utf8)) == nil)
 check("warned two days before and on the last day", UpdaterRules.warnings(end: lastDay, now: lastDay.addingTimeInterval(-7 * 86400)).count == 2
     && UpdaterRules.warnings(end: lastDay, now: lastDay.addingTimeInterval(-86400)) == [lastDay.addingTimeInterval(-12 * 3600)] && UpdaterRules.warnings(end: lastDay, now: lastDay).isEmpty)
 
