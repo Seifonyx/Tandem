@@ -5,6 +5,9 @@ INTENT = "AltStore/Intents/App Intents/RefreshAllAppsIntent.swift"
 
 ONBOARDING = "SideStore/Views/Onboarding/OnboardingView.swift"
 ERRORS = "SideStore/Core/Operations/Errors/OperationError.swift"
+CELLULAR = "SideStore/Core/Shortcuts/CellularRefreshManager.swift"
+WRAPPER = "SideStore/Core/DeviceApi/MinimuxerWrapper.swift"
+PEERS = "Dependencies/minimuxer/Sources/Services/DeviceConnectionManager.swift"
 
 CHANGES = [
     # A sign-in that Apple refuses is tried 6 times at most, not 40: more could get the person's Apple account locked.
@@ -332,6 +335,102 @@ private actor TandemProbe {
         }
     }
 """),
+    # Without Wi-Fi (TandemMobile.swift): Airplane Mode instead of SideStore's two shortcuts, and nothing the person has to switch on first.
+    (CELLULAR, """import UIKit
+import Minimuxer
+""", """import UIKit
+import UserNotifications
+import Minimuxer
+"""),
+    (CELLULAR, "        return UserDefaults.standard.isCellularRefreshEnabled\n", "        return !TandemNetwork.hasWiFi\n"),
+    (CELLULAR, "        return !minimuxer.network.isWifiSatisfied\n", "        return true\n"),
+    (CELLULAR, """        guard !minimuxer.network.isWifiSatisfied else {
+            debugLog("[CellularRefreshManager] Wi-Fi is active, skipping turnOff shortcut.")
+            return false
+        }
+
+        let success = await turnOffData()
+        if success {
+            didTurnOffData = true
+            let effectiveBaseDelay = turnOffDataBaseDelayOverride ?? AppConstants.Shortcuts.defaultTurnOffDataBaseDelay
+            await sleep(baseDelay: effectiveBaseDelay, addOnDelay: addOnDelay)
+            _ = await waitForMinimuxerReady(timeout: 2.0)
+        }
+        return success
+""", """        let success = await TandemMobile.shared.waitForAirplaneMode()
+        didTurnOffData = true
+        return success
+"""),
+    (CELLULAR, """        let success = await turnOnData()
+        if success {
+            didTurnOffData = false
+        }
+        let effectiveBaseDelay = turnOnDataBaseDelayOverride ?? AppConstants.Shortcuts.defaultTurnOnDataBaseDelay
+        await sleep(baseDelay: effectiveBaseDelay, addOnDelay: addOnDelay)
+        return success
+""", """        didTurnOffData = false
+        await TandemMobile.shared.airplaneModeMayEnd(untilOnline: addOnDelay > 0)
+        return true
+"""),
+    (WRAPPER, """    if CellularRefreshManager.shared.isEnabled && UserDefaults.standard.enableEMPforWireguard {
+        throw OperationError.invalidVPN(
+            reason: "WireGuard VPN is not supported with Cellular Refresh because iOS pauses the WireGuard tunnel when cellular data is toggled off."
+        )
+    }
+""", ""),
+    # the phone's own ID is remembered: no Airplane Mode for that
+    ("SideStore/Core/Auth/Flows/DeviceRegistrationFlow.swift", "        let isCellularEnabled = CellularRefreshManager.shared.isEnabled\n",
+     "        let isCellularEnabled = CellularRefreshManager.shared.isEnabled && (Keychain.shared.deviceUDID ?? \"\").isEmpty\n"),
+    # SideStore forgets to write down the new dates of apps renewed this way.
+    ("SideStore/Core/Operations/OperationContexts.swift", """    let certStatus: CertificateStatus?
+}
+
+final class SharedPipelineContext""", """    let certStatus: CertificateStatus?
+    let provisioning: [String: ALTProvisioningProfile]
+}
+
+final class SharedPipelineContext"""),
+    ("SideStore/Core/Operations/PipelineOperations/RefreshAppOperation.swift", """                certStatus: self.context.targetCertStatus
+            ))
+""", """                certStatus: self.context.targetCertStatus,
+                provisioning: profiles
+            ))
+"""),
+    ("SideStore/Core/Operations/StandaloneOperations/InjectBatchProfilesOperation.swift", """                        installedApp.certificateStatus = certStatus
+                    }
+""", """                        installedApp.certificateStatus = certStatus
+                    }
+                    if let profile = batch.provisioning.values.first { installedApp.update(provisioningProfile: profile) }
+                    for installedExtension in installedApp.appExtensions {
+                        guard let profile = batch.provisioning[installedExtension.bundleIdentifier] else { continue }
+                        installedExtension.update(provisioningProfile: profile)
+                    }
+"""),
+    ("SideStore/Core/Operations/PipelineRunner.swift", """            try await injectOp.execute()
+        }
+""", """            do { try await injectOp.execute() } catch { await CellularRefreshManager.shared.turnOnDataIfNeeded(); throw error }
+            let dbContext = group.dbContext
+            await WidgetDataManager.publishCurrentInstalledApps(in: dbContext)
+            if let own = await dbContext.perform({ InstalledApp.fetchAltStore(in: dbContext) }) {
+                let context = StandaloneOperationContext(steps: .scheduleExpirationWarningNotification, dbBackgroundContext: dbContext)
+                try await ScheduleExpirationWarningNotificationOperation(installedApp: own, context: context).execute()
+            }
+        }
+"""),
+    # Clash Mi's own address says nothing about the one that leads back to the phone. It is the same one WireGuard has.
+    (PEERS, "                !$0.interfaceAddresses.v4.isEmpty && $0.interfaceAddresses.v6.isEmpty \n", "                !$0.interfaceAddresses.v4.isEmpty\n"),
+    (PEERS, "        // Priority 1: Destination Gateway from route table\n",
+     "        addCandidate(\"10.7.0.1\", mask: \"255.255.255.255\")\n        // Priority 1: Destination Gateway from route table\n"),
+    (INTENT, """    func perform() async throws -> some IntentResult & ProvidesDialog
+    {
+""", """    func perform() async throws -> some IntentResult & ProvidesDialog
+    {
+        if await TandemMobile.shared.takesOver
+        {
+            do { try await TandemMobile.shared.step { try await self.refreshAllApps() } } catch { throw IntentError(error) }
+            return .result(dialog: "All apps have been refreshed.")
+        }
+"""),
 ]
 
 root = pathlib.Path(sys.argv[1])
@@ -346,5 +445,6 @@ path = root / ERRORS
 text, words = path.read_text(encoding="utf-8"), "Please make sure LocalDevVPN is connected and running properly."
 if text.count(words) != 2: sys.exit(f"{ERRORS}: found {text.count(words)} times: {words}")
 path.write_text(text.replace(words, "Switch on the connection in WireGuard, then try again."), encoding="utf-8")
-with open(root / INTENT, "a", encoding="utf-8") as file: file.write((pathlib.Path(__file__).parent / "TandemUpdates.swift").read_text(encoding="utf-8"))
-print("added TandemUpdates")
+for name, added in (INTENT, "TandemUpdates"), (CELLULAR, "TandemMobile"):
+    with open(root / name, "a", encoding="utf-8") as file: file.write((pathlib.Path(__file__).parent / f"{added}.swift").read_text(encoding="utf-8"))
+    print(f"added {added}")

@@ -28,6 +28,7 @@ with zipfile.ZipFile(path) as file:
     check("its data is apart from AltStore's", b"[Tandem] AltStore's database has its own name again" in program)
     check("the parts inside Tandem are renewed", b"[Tandem] parts inside that are renewed too: " in program)
     check("it waits for WireGuard", b"[Tandem] waited " in program)
+    check("without Wi-Fi it waits for Airplane Mode", b"[Tandem] mobile: everything is ready, now it needs Airplane Mode" in program)
     check("it tries on mobile data", b"[Tandem] without Wi-Fi: " in program and b"[Tandem] who answers, Wi-Fi " in program)
     check("an app is told the name of its shared storage", b"[Tandem] shared storage of " in program)
     print(f"SideStore {info.get('CFBundleShortVersionString')}, iOS {info.get('MinimumOSVersion')} and later, {len(names)} files, {len(program) // 1024} KB program")

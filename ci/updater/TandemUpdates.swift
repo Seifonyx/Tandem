@@ -10,6 +10,7 @@ enum TandemUpdates
     /// The lists of apps are read again. Without them it is only a renewal.
     static func look() async
     {
+        guard TandemNetwork.hasWiFi else { return debugLog("[TandemUpdates] no Wi-Fi: only a renewal") }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             let once = Once { continuation.resume() }
             AppManager.shared.updateAllSources { _ in once.run() }
@@ -20,6 +21,7 @@ enum TandemUpdates
     /// Returns the IDs of the apps that are new now: they need no renewal. One that failed is renewed as it is.
     static func install(tandem: Bool) async -> Set<String>
     {
+        guard TandemNetwork.hasWiFi else { return [] }
         let waiting = InstalledApp.fetchActiveApps(in: DatabaseManager.shared.viewContext).filter {
             $0.hasUpdate && ($0.bundleIdentifier == StoreApp.altstoreAppID) == tandem
         }
@@ -40,7 +42,7 @@ enum TandemUpdates
 
     static func isWaiting() -> Bool
     {
-        InstalledApp.fetchActiveApps(in: DatabaseManager.shared.viewContext).contains { $0.hasUpdate && $0.bundleIdentifier == StoreApp.altstoreAppID }
+        TandemNetwork.hasWiFi && InstalledApp.fetchActiveApps(in: DatabaseManager.shared.viewContext).contains { $0.hasUpdate && $0.bundleIdentifier == StoreApp.altstoreAppID }
     }
 
     private final class Once: @unchecked Sendable
