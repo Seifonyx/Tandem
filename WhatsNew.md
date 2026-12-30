@@ -2,6 +2,10 @@
 
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
+## 4.0.12
+- An update of Tandem or of another app shows how far it is, step by step.
+- Tandem says when it was updated, or that the update didn't work, with a notification and above your apps.
+
 ## 4.0.11
 - Tapping a song's or video's name on the Lock Screen, in Control Center or in the Dynamic Island opens Tandem.
 - An app opened by a shortcut opens inside Tandem, also when Tandem wasn't running. It took Tandem's place before, without the switch button.

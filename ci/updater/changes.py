@@ -7,6 +7,7 @@ ONBOARDING = "SideStore/Views/Onboarding/OnboardingView.swift"
 ERRORS = "SideStore/Core/Operations/Errors/OperationError.swift"
 CELLULAR = "SideStore/Core/Shortcuts/CellularRefreshManager.swift"
 WRAPPER = "SideStore/Core/DeviceApi/MinimuxerWrapper.swift"
+EXECUTOR = "SideStore/Core/Operations/PipelineExecutor.swift"
 PEERS = "Dependencies/minimuxer/Sources/Services/DeviceConnectionManager.swift"
 
 CHANGES = [
@@ -445,6 +446,19 @@ final class SharedPipelineContext"""),
             catch { throw IntentError(error) }
         }
 """),
+    # How far an app is that is being installed (TandemProgress.swift). A renewal has no such step.
+    (EXECUTOR, "import CoreData\nimport SideSign\n", "import CoreData\nimport SideSign\nimport UserNotifications\n"),
+    (EXECUTOR, """        for pipelineStep in pipelineSteps {
+""", """        let installs = pipelineSteps.contains { if case .installApp = $0.step { return true } else { return false } }
+        let tandemProgress = installs ? await TandemProgress(operation, context) : nil
+        defer {
+            let isDone = finalApp != nil
+            if let tandemProgress { Task { @MainActor in tandemProgress.end(isDone: isDone) } }
+        }
+
+        for pipelineStep in pipelineSteps {
+            await tandemProgress?.at(pipelineStep.step)
+"""),
 ]
 
 root = pathlib.Path(sys.argv[1])
@@ -459,6 +473,6 @@ path = root / ERRORS
 text, words = path.read_text(encoding="utf-8"), "Please make sure LocalDevVPN is connected and running properly."
 if text.count(words) != 2: sys.exit(f"{ERRORS}: found {text.count(words)} times: {words}")
 path.write_text(text.replace(words, "Switch on the connection in WireGuard, then try again."), encoding="utf-8")
-for name, added in (INTENT, "TandemUpdates"), (CELLULAR, "TandemMobile"):
+for name, added in (INTENT, "TandemUpdates"), (CELLULAR, "TandemMobile"), (EXECUTOR, "TandemProgress"):
     with open(root / name, "a", encoding="utf-8") as file: file.write((pathlib.Path(__file__).parent / f"{added}.swift").read_text(encoding="utf-8"))
     print(f"added {added}")

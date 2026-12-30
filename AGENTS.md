@@ -208,6 +208,11 @@ Ask before deleting anything in the phone's container.
   anew at 18:04 (51 s in all), 8 of 8 profiles each time. The shortcut: refresh, refresh, Clash Mi on, wait 3, Airplane Mode on, wait 5, refresh, Airplane
   Mode off, Clash Mi off, WireGuard on. Without a VPN it doesn't work: on 127.0.0.1 and the tunnel's own address the call is taken, then hung up or left silent.
   The log says `[Tandem] mobile: ...` and `[Tandem] who answers, Wi-Fi off: ...`. Newer versions of apps wait for Wi-Fi.
+- `TandemProgress.swift` (build 9): a panel with the five steps while an app is installed. iOS closes Tandem at the last one, so the updater writes
+  `TandemUpdater/installing.json` in the app group and leaves two notifications (after 4 and 60 seconds). `WidgetShared/OwnInstall.swift` tells how it ended:
+  each installation lies in a folder with a new name. Tandem says it above the apps, its widget (if there is one) by a notification. Not seen on the phone yet.
+- Installing a newer Tandem without Wi-Fi goes the same way as a renewal: `SendAppOperation` waits for Airplane Mode. The .ipa gets to the phone as a draft release
+  (only seen when signed in to GitHub): the chat takes 30 MB at most.
 - `ALTAppGroups` in an app's Info.plist is how it finds the storage it shares with its widget (Setpoint). SideStore no longer writes it, build 4 does.
 - `planWarnings`: iOS itself says when Tandem runs out, 2 days and 12 hours before. A renewal doesn't change the profile inside Tandem, so from
   4.0.10 on the day comes from the updater's `TandemUpdater/widget_data.json` in the app group when that one is later.

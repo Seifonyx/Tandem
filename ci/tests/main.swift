@@ -418,6 +418,15 @@ check("the last day after a renewal on the phone", UpdaterRules.end(ofRenewals: 
 check("warned two days before and on the last day", UpdaterRules.warnings(end: lastDay, now: lastDay.addingTimeInterval(-7 * 86400)).count == 2
     && UpdaterRules.warnings(end: lastDay, now: lastDay.addingTimeInterval(-86400)) == [lastDay.addingTimeInterval(-12 * 3600)] && UpdaterRules.warnings(end: lastDay, now: lastDay).isEmpty)
 
+// how Tandem's own update ended
+let widgetPath = "/private/var/containers/Bundle/Application/NEW/LiveContainer.app/PlugIns/TandemWidget.appex"
+let began = OwnInstall(version: "4.0.12", place: "OLD", at: 1000)
+func ended(_ here: String, after seconds: Double) -> OwnInstall.Outcome? { began.outcome(here: here, running: "4.0.12", now: Date(timeIntervalSince1970: 1000 + seconds)) }
+check("the folder of an installation", OwnInstall.place(of: widgetPath) == "NEW" && OwnInstall.place(of: "/var/Application/NEW/LiveContainer.app") == "NEW" && OwnInstall.place(of: "/tmp") == nil)
+check("a new folder: it was updated, however late one looks", ended("NEW", after: 20) == .done("4.0.12") && ended("NEW", after: 9e6) == .done("4.0.12"))
+check("the old folder: still at it, then it didn't work, then nobody asks", ended("OLD", after: 60) == .running && ended("OLD", after: 200) == .failed("4.0.12") && ended("OLD", after: 9e6) == nil)
+check("what the updater writes is read", (try? JSONDecoder().decode(OwnInstall.self, from: Data(#"{"version":"4.0.12","place":"OLD","at":1000}"#.utf8))) == began)
+
 print("rules checks: \(checks - wrong.count) of \(checks) right -- \(wrong.isEmpty ? "PASS" : "FAIL")")
 wrong.forEach { print("  wrong: \($0)") }
 exit(wrong.isEmpty ? 0 : 1)

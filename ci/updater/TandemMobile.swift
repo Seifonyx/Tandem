@@ -60,6 +60,7 @@ final class TandemMobile: @unchecked Sendable
         debugLog("[Tandem] mobile: everything is ready, now it needs Airplane Mode")
         self.go(to: .waitsForAirplaneMode)
         self.remindLater()
+        await TandemProgress.waits(true)
         await TandemHint.shared.show(NSLocalizedString("Now Airplane Mode", comment: ""),
             NSLocalizedString("First switch on Clash Mi, because WireGuard stops in Airplane Mode. Then switch on Airplane Mode in Control Center and come back here. It goes on by itself then.", comment: ""))
         let start = Date()
@@ -71,6 +72,7 @@ final class TandemMobile: @unchecked Sendable
         }
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.notification])
         await TandemHint.shared.hide()
+        await TandemProgress.waits(false)
         debugLog("[Tandem] mobile: \(isIn ? "let in" : "not let in") after \(Int(Date().timeIntervalSince(start))) s, online \(TandemNetwork.isOnline)")
         self.go(to: .installing)
         return isIn
