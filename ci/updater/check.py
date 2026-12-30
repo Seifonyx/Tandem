@@ -32,6 +32,7 @@ with zipfile.ZipFile(path) as file:
     check("it tries the phone's own address", b"[Tandem] directly, " in program and b"attemptPairVerify" in program)
     check("a shortcut is told what really happened", b"Your apps are renewed. Airplane Mode can go off." in program)
     check("it shows how far an installation is", b"[Tandem] progress: " in program and b"TandemUpdater/installing.json" in program)
+    check("it takes away what earlier installations left", b"[Tandem] tidy: " in program)
     check("it tries on mobile data", b"[Tandem] without Wi-Fi: " in program and b"[Tandem] who answers, Wi-Fi " in program)
     check("an app is told the name of its shared storage", b"[Tandem] shared storage of " in program)
     print(f"SideStore {info.get('CFBundleShortVersionString')}, iOS {info.get('MinimumOSVersion')} and later, {len(names)} files, {len(program) // 1024} KB program")

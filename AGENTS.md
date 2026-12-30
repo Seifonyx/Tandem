@@ -213,6 +213,7 @@ Ask before deleting anything in the phone's container.
   each installation lies in a folder with a new name. Tandem says it above the apps, its widget (if there is one) by a notification. Confirmed on the phone with 4.0.12 on 30 December 2026 (not the widget's part).
 - A green tile tapped while iOS replaces Tandem says `com.apple.extensionKit.errorDomain error 2` (once, 30 December 2026, 9:00 PM, install began 8:59:56). Likely
   because its helper is replaced too; two recorded taps afterwards, one with Tandem closed, worked. Look again if it comes without an update.
+- `TandemTidy` (build 10, not built yet): each installation of Tandem left its unpacked copy in the container's `tmp`, 690 MB by the evening of 30 December 2026.
 - Installing a newer Tandem without Wi-Fi goes the same way as a renewal: `SendAppOperation` waits for Airplane Mode. The .ipa gets to the phone as a draft release
   (only seen when signed in to GitHub): the chat takes 30 MB at most.
 - `ALTAppGroups` in an app's Info.plist is how it finds the storage it shares with its widget (Setpoint). SideStore no longer writes it, build 4 does.

@@ -219,6 +219,7 @@ private struct AppleIDStep: View {
 
     func migrateDatabaseFiles() async {
         putAltStoreDatabaseBack()
+        TandemTidy.start()
         let fileManager = FileManager.default
 """),
     # Each part inside Tandem (the keyboard, the widget, the one that runs apps beside each other) has a profile of its own. SideStore looked for
