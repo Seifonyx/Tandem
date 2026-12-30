@@ -1,0 +1,31 @@
+"""Looks at a finished updater: python3 check.py <zip> <build>"""
+import plistlib, struct, sys, zipfile
+
+path, build = sys.argv[1], int(sys.argv[2])
+wrong, checks = [], 0
+
+
+def check(what, right):
+    global checks
+    checks += 1
+    if not right: wrong.append(what)
+
+
+with zipfile.ZipFile(path) as file:
+    names = file.namelist()
+    root = "SideStoreApp.framework/"
+    check("the zip is whole", file.testzip() is None)
+    check("everything is in one folder", all(name.startswith(root) and ".." not in name for name in names))
+    check("no links", not any((entry.external_attr >> 28) == 0xA for entry in file.infolist()))
+    check("its build", plistlib.loads(file.read(root + "TDUpdater.plist")).get("build") == build)
+    info = plistlib.loads(file.read(root + "Info.plist"))
+    check("it is SideStore", info.get("CFBundleExecutable") == "SideStore")
+    check("LiveContainer's settings for it", "LCAppInfo.plist" in {name[len(root):] for name in names})
+    check("no extensions", not any(".appex/" in name for name in names))
+    program = file.read(root + "SideStore")
+    magic, processor, _, kind = struct.unpack_from("<4I", program)
+    check("a library for iPhones", (magic, processor, kind) == (0xFEEDFACF, 0x0100000C, 6))
+    print(f"SideStore {info.get('CFBundleShortVersionString')}, iOS {info.get('MinimumOSVersion')} and later, {len(names)} files, {len(program) // 1024} KB program")
+print(f"updater checks: {checks - len(wrong)} of {checks} right -- {'FAIL' if wrong else 'PASS'}")
+for what in wrong: print("  wrong:", what)
+sys.exit(1 if wrong else 0)
