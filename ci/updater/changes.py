@@ -65,6 +65,15 @@ CHANGES = [
 
         if let mainBundleCertSerial = mainBundleCertSerial,
            let certificate = portalCertificates"""),
+    # Tandem's certificate, its shared apps and its widgets are in AltStore's group on a phone that had AltStore. SideStore takes a group of that
+    # name away at the first renewal: Tandem would no longer see them, and iOS may delete them. It keeps it, under the name without the team.
+    ("SideStore/Core/Operations/PipelineOperations/FetchProvisioningProfilesOperation.swift",
+     """                    verboseLog("[FetchProvisioningProfiles] Removing application group: \\(group)")
+                    applicationGroups.remove(at: index)
+""", """                    applicationGroups[index] = "group.com.rileytestut.AltStore"
+"""),
+    # An update never takes an app's extensions away or asks about them: the keyboard is one of Tandem's.
+    ("AltStore/Core/Extensions/UserDefaults+AltStore.swift", "AppExtensionCustomization.promptUser.rawValue,", "AppExtensionCustomization.keepAll.rawValue,"),
     # Never in a log, also if a later version writes all its settings into one
     ("AltStore/Core/Extensions/UserDefaults+AltStore.swift", """!key.hasPrefix("Apple") && !key.hasPrefix("NS")""",
      """!key.hasPrefix("TDCertificate") && !key.hasPrefix("LCCertificate") && !key.hasPrefix("Apple") && !key.hasPrefix("NS")"""),
