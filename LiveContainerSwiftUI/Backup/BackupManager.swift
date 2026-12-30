@@ -160,6 +160,8 @@ final class BackupManager: ObservableObject {
             let (units, signIns, failed, settings) = try await Self.apart { () -> (Int, Int, Int, [String: Any]) in
                 try Self.needsRoom(chosen.about.bytes)
                 _ = swap.recover()
+                // something of an earlier one that can't be put back yet
+                guard !FileManager.default.fileExists(atPath: swap.folder.path) else { throw CocoaError(.fileWriteNoPermission) }
                 do {
                     let (reader, _) = try Self.open(chosen.file, seal: chosen.seal)
                     let entry = try reader.next()

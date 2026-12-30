@@ -551,6 +551,19 @@ try? mover.moveItem(at: at("half/new/home/Applications/Vesper.app"), to: at("hom
 try? mover.moveItem(at: at("home/Data/Application/C1"), to: at("half/old/home/Data/Application/C1"))
 check("cut off in the middle, everything is as it was before", BackupSwap(folder: at("half"), places: phone).recover() && read("home/Applications/Vesper.app/Info.plist") == "vesper 2"
     && read("home/Data/Application/C1/Documents/later.txt") == "later" && read("group/Tweaks/one.dylib") == "tweak" && !isAt("half"))
+// ended once more while it was being taken back: the app is back already, its data isn't
+write("half2/swap.json", #"[{"path":"home/Applications/Vesper.app"},{"path":"home/Data/Application/C1"}]"#)
+write("half2/new/home/Applications/Vesper.app/Info.plist", "vesper 1")
+write("half2/new/home/Data/Application/C1/Documents/song.mp3", "x")
+try? mover.createDirectory(at: at("half2/old/home/Data/Application"), withIntermediateDirectories: true)
+try? mover.moveItem(at: at("home/Data/Application/C1"), to: at("half2/old/home/Data/Application/C1"))
+check("cut off while taking it back, nothing is lost", BackupSwap(folder: at("half2"), places: phone).recover() && read("home/Applications/Vesper.app/Info.plist") == "vesper 2"
+    && read("home/Data/Application/C1/Documents/later.txt") == "later" && !isAt("half2"))
+// the place is taken, so what was set aside can't go back
+write("half3/swap.json", #"[{"path":"home/Applications/New.app"}]"#)
+write("half3/new/home/Applications/New.app/Info.plist", "x")
+write("half3/old/home/Applications/New.app/Info.plist", "only copy")
+check("what can't go back is kept", !BackupSwap(folder: at("half3"), places: phone).recover() && read("half3/old/home/Applications/New.app/Info.plist") == "only copy" && isAt("half3/swap.json"))
 let exchanged = try? swap.run()
 check("then it is exchanged, and what isn't in the backup stays", exchanged == 5 && read("home/Applications/Vesper.app/Info.plist") == "vesper 1" && read("home/Data/Application/C1/Documents/song.mp3") == song
     && !isAt("home/Data/Application/C1/Documents/later.txt") && read("home/Applications/New.app/Info.plist") == "new" && read("home/SideStore/Documents/secret") == "never" && read("home/Tandem/tandem.log") == "log")

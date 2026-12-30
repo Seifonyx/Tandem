@@ -233,23 +233,30 @@ struct BackupSwap {
         return units.count
     }
 
+    /// Can be cut off anywhere and done again: nothing is deleted, and what is still in "new" was never exchanged or is back already.
     private func putBack(_ units: [Unit]) {
         let fm = FileManager.default
+        var isAllBack = true
         for unit in units {
             guard let place = places.url(unit.path) else { continue }
             // gone from "new": it is in place
-            if !Self.isThere(new(unit.path)) { try? fm.removeItem(at: place) }
-            if Self.isThere(old(unit.path)), !Self.isThere(place) { try? fm.moveItem(at: old(unit.path), to: place) }
+            if !Self.isThere(new(unit.path)) { try? fm.moveItem(at: place, to: new(unit.path)) }
+            if Self.isThere(old(unit.path)) {
+                do { try fm.moveItem(at: old(unit.path), to: place) } catch { isAllBack = false }
+            }
         }
-        try? fm.removeItem(at: journal)
+        // otherwise the next start tries again
+        if isAllBack { try? fm.removeItem(at: journal) }
     }
 
     /// At every start. True when a restore was cut off in the middle and what was there before is back.
     func recover() -> Bool {
         guard Self.isThere(folder) else { return false }
         var isBack = false
-        if let data = try? Data(contentsOf: journal), let units = try? JSONDecoder().decode([Unit].self, from: data) {
-            putBack(units)
+        if Self.isThere(journal) {
+            if let data = try? Data(contentsOf: journal), let units = try? JSONDecoder().decode([Unit].self, from: data) { putBack(units) }
+            // as long as the list is there, "old" has the only copy of something
+            guard !Self.isThere(journal) else { return false }
             isBack = true
         }
         try? FileManager.default.removeItem(at: folder)
