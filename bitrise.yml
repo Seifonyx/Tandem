@@ -19,11 +19,16 @@ workflows:
         title: Build and test
         timeout: 3000
         inputs:
-        - content: bash ci/codemagic.sh
+        - content: |-
+            bash ci/codemagic.sh; st=$?
+            # Bitrise refuses to keep an .ipa that isn't signed for a phone, so it goes into a zip
+            mkdir -p build/keep; cp build/out/results.zip build/keep/
+            [ ! -f build/out/Tandem.ipa ] || (cd build/out && zip -q0 ../keep/Tandem-ipa.zip Tandem.ipa permissions.json)
+            exit $st
     - deploy-to-bitrise-io@3:
         is_always_run: true
         inputs:
-        - deploy_path: build/out
+        - deploy_path: build/keep
         - is_enable_public_page: "false"
   updater:
     title: The updater alone

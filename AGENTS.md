@@ -142,8 +142,8 @@ apps open at once, each full screen, with switching the apps never notice; and a
   Codemagic builds it: `codemagic.yaml` runs `ci/codemagic.sh`, which is `ci/ci.sh` without the check runs. Started by hand on
   codemagic.io (250 free minutes a month, billing stays off); its log ends with the PASS/FAIL lines, and `Tandem.ipa` and
   `results.zip` are its artifacts. `[sites]` in the last commit's message tries only the website app, for finding a fault cheaply. It has no GitHub token, so it publishes nothing.
-- Bitrise is the second one since 30 December 2026: `bitrise.yml`, the same `ci/codemagic.sh`, 500 free minutes a month and 6 builds before it asks
-  for a card. Pay-As-You-Go stays off. Not proven yet: its first build.
+- Bitrise is the second one since 30 December 2026: `bitrise.yml`, the same `ci/codemagic.sh`. Without a card it is 6 builds in all, and one that was
+  cancelled counts too. One at a time: a second one started beside a running one was thrown away ("credits exhausted"). Pay-As-You-Go stays off.
 - Tests: `ci/tests/main.swift` (rules) and `ci/harness` (the real Stage code over stand-in apps, driven by touches).
   An app really running inside Tandem can only be tested on the phone.
 - Why an app ended on the phone: `pymobiledevice3 crash ls --mobdev2`, then the `LiveProcess-….ips` of that minute.
@@ -164,12 +164,15 @@ apps open at once, each full screen, with switching the apps never notice; and a
 `MSYS_NO_PATHCONV=1 D:/Development/Tools/pmd/Scripts/pymobiledevice3 apps pull --mobdev2 com.kdt.livecontainer.7938U8PBVR "Documents/Tandem/tandem.log" tandem.log`
 Ask before deleting anything in the phone's container.
 
-## Tandem's own updater (branch test/updater, not built yet)
+## Tandem's own updater (branch test/updater)
 - SideStore's open code inside Tandem renews and updates from the phone, with the changed AltServer on this PC as the way back. Its parts:
   `Tweaks/TDUpdater.m` picks which updater is opened, `UpdaterRules.swift` and `UpdaterCopy.swift` fetch a newer one.
 - It can be replaced without a new Tandem, because a new Tandem would need the sign-in that is broken: `updater.json` on `main` names a zip, its
   SHA-256 and build. The copy is signed on the phone like any app inside and lies in `Documents/SideStore/TandemUpdater`. Two starts that fail, and
   the one inside Tandem is used again. `settings` in the same file mends only what it tells Apple (`customAnisette…`).
+- `ci/updater/build.sh` builds it (Bitrise's workflow `updater`): LiveContainer's SideStore at the commit in `ci/updater/version`, `changes.py` on top, and
+  `as_library.py` makes the program loadable. `BUILD` counts up with each one offered. `into_app.py` puts the one `updater.json` names into Tandem.
+- `TandemUpdates.swift` in it: "Refresh All Apps" installs newer versions too, other apps first, Tandem last because iOS closes it for that.
 - `planWarnings`: iOS itself says when Tandem runs out, 2 days and 12 hours before.
 - Not proven on a phone: that such a copy loads, above all in the background (`hookDlopen`).
 - The PC's own signing tool: SideSign's CLI in Ubuntu, `~/updater/SideSign`, built with a stand-in for its emulator (`~/updater/AnisetteKit`).
