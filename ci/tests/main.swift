@@ -395,6 +395,26 @@ check("the next profile takes the place of the last", profile([])["PayloadIdenti
 let many = ["a", "b", "c"].map { WidgetApp(id: $0, name: $0, bundleID: $0, container: nil, version: "1") }
 check("the widget of all apps", WidgetRules.shown(many, chosen: [], places: 2).map(\.id) == ["a", "b"] && WidgetRules.shown(many, chosen: ["c", "gone", "a"], places: 8).map(\.id) == ["c", "a"])
 
+// the updater's own update
+let print64 = String(repeating: "a1", count: 32)
+func offer(_ build: Int, _ url: String = "https://example.com/u.zip", sha: String = print64, tandem: String? = nil, settings: [String: String]? = nil) -> UpdaterOffer {
+    UpdaterOffer(build: build, url: URL(string: url)!, sha256: sha, tandem: tandem, settings: settings)
+}
+func wants(_ o: UpdaterOffer, _ inside: Int = 3, _ copy: Int = 0, broken: Int = 0) -> Bool { UpdaterRules.wants(o, inside: inside, copy: copy, broken: broken, tandem: "4.1.0") }
+check("a newer updater is wanted, the same or an older one isn't", wants(offer(4)) && !wants(offer(3)) && !wants(offer(4), 3, 4) && wants(offer(5), 3, 4))
+check("one that didn't start isn't fetched again, a newer one is", !wants(offer(4), broken: 4) && wants(offer(5), broken: 4))
+check("no fingerprint or no https, no updater", !wants(offer(4, sha: "abc")) && !wants(offer(4, "http://example.com/u.zip")))
+check("one for a newer Tandem waits", !wants(offer(4, tandem: "4.2")) && wants(offer(4, tandem: "4.1.0")) && wants(offer(4, tandem: "4.0.9")))
+check("a copy goes when Tandem brings the same or a newer one", UpdaterRules.isLeftOver(copy: 4, inside: 4) && !UpdaterRules.isLeftOver(copy: 5, inside: 4) && !UpdaterRules.isLeftOver(copy: 0, inside: 4))
+check("only its sign-in settings, and no second line", UpdaterRules.settings(offer(1, settings: ["customAnisetteUserAgent": "akd/1.0", "menuAnisetteURL": "https://x", "customAnisetteClientInfo": "a\nb", "customAnisetteLocale": ""])) == ["customAnisetteUserAgent": "akd/1.0"])
+let written = #"{"build":4,"url":"https://example.com/u.zip","sha256":"\#(print64)","more":1}"#
+check("the file on GitHub is read", (try? JSONDecoder().decode(UpdaterOffer.self, from: Data(written.utf8))) == offer(4))
+let lastDay = Date(timeIntervalSince1970: 1_798_000_000)
+let signedProfile = Data([0x30, 0x82, 0]) + (try! PropertyListSerialization.data(fromPropertyList: ["ExpirationDate": lastDay], format: .xml, options: 0)) + Data([1, 2, 3])
+check("the last day is read from the signed profile", UpdaterRules.end(ofProfile: signedProfile) == lastDay && UpdaterRules.end(ofProfile: Data("no".utf8)) == nil)
+check("warned two days before and on the last day", UpdaterRules.warnings(end: lastDay, now: lastDay.addingTimeInterval(-7 * 86400)).count == 2
+    && UpdaterRules.warnings(end: lastDay, now: lastDay.addingTimeInterval(-86400)) == [lastDay.addingTimeInterval(-12 * 3600)] && UpdaterRules.warnings(end: lastDay, now: lastDay).isEmpty)
+
 print("rules checks: \(checks - wrong.count) of \(checks) right -- \(wrong.isEmpty ? "PASS" : "FAIL")")
 wrong.forEach { print("  wrong: \($0)") }
 exit(wrong.isEmpty ? 0 : 1)

@@ -35,6 +35,10 @@ void installSideStoreHooks(void);
 + (void)load {
     if(!NSUserDefaults.isSideStore) return;
     
+    // Tandem: what it tells Apple can be mended without a new version (UpdaterCopy.swift). A value chosen in its settings goes first.
+    NSDictionary *mended = [NSDictionary dictionaryWithContentsOfFile:[NSHomeDirectory() stringByAppendingPathComponent:@"TandemUpdater/settings.plist"]];
+    if (mended.count) [NSUserDefaults.standardUserDefaults registerDefaults:mended];
+
     installSideStoreHooks();
     
     if(!NSUserDefaults.isLiveProcess) return;

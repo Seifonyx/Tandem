@@ -78,6 +78,28 @@
         }
       }
     },
+    "td.runsout.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tandem needs to be renewed"
+          }
+        }
+      }
+    },
+    "td.runsout.body %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It opens until %@. Your apps and what is in them stay. Don't delete Tandem."
+          }
+        }
+      }
+    },
     "td.updates.done.one %@" : {
       "extractionState" : "manual",
       "localizations" : {

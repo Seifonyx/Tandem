@@ -161,3 +161,14 @@ apps open at once, each full screen, with switching the apps never notice; and a
 `Documents/Tandem/tandem.log`, over Wi-Fi (try again if the phone isn't found):
 `MSYS_NO_PATHCONV=1 D:/Development/Tools/pmd/Scripts/pymobiledevice3 apps pull --mobdev2 com.kdt.livecontainer.7938U8PBVR "Documents/Tandem/tandem.log" tandem.log`
 Ask before deleting anything in the phone's container.
+
+## Tandem's own updater (branch test/updater, not built yet)
+- SideStore's open code inside Tandem renews and updates from the phone, with the changed AltServer on this PC as the way back. Its parts:
+  `Tweaks/TDUpdater.m` picks which updater is opened, `UpdaterRules.swift` and `UpdaterCopy.swift` fetch a newer one.
+- It can be replaced without a new Tandem, because a new Tandem would need the sign-in that is broken: `updater.json` on `main` names a zip, its
+  SHA-256 and build. The copy is signed on the phone like any app inside and lies in `Documents/SideStore/TandemUpdater`. Two starts that fail, and
+  the one inside Tandem is used again. `settings` in the same file mends only what it tells Apple (`customAnisette…`).
+- `planWarnings`: iOS itself says when Tandem runs out, 2 days and 12 hours before.
+- Not proven on a phone: that such a copy loads, above all in the background (`hookDlopen`).
+- The PC's own signing tool: SideSign's CLI in Ubuntu, `~/updater/SideSign`, built with a stand-in for its emulator (`~/updater/AnisetteKit`).
+- SideStore takes no contributions written by an AI: never open a pull request there.

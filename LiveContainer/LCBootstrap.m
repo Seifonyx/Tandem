@@ -16,6 +16,7 @@
 #include <stdlib.h>
 #include "../litehook/src/litehook.h"
 #import "Tweaks/Tweaks.h"
+#import "Tweaks/TDUpdater.h"
 #include <mach-o/ldsyms.h>
 
 extern char **environ;
@@ -363,6 +364,10 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
     } else {
         bundlePath = [[NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:@"Frameworks/SideStoreApp.framework"] path];
     }
+    if (isSideStore) {
+        // Tandem: a newer copy of it may be used instead
+        bundlePath = TDUpdaterPath(bundlePath, isLiveProcess ? [lcUserDefaults stringForKey:@"specifiedSideStoreContainerPath"] : [docPath stringByAppendingPathComponent:@"SideStore"]);
+    }
     
 
     guestAppInfo = [NSDictionary dictionaryWithContentsOfFile:[NSString stringWithFormat:@"%@/LCAppInfo.plist", bundlePath]];
@@ -606,7 +611,7 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
     // ignore setting handler from guest app
     litehook_rebind_symbol(LITEHOOK_REBIND_GLOBAL, NSSetUncaughtExceptionHandler, hook_do_nothing, nil);
     
-    BOOL hookDlopen = !isSideStore && !isSharedBundle && LCSharedUtils.certificatePassword && isLiveProcess;
+    BOOL hookDlopen = (!isSideStore || TDUpdaterIsCopy()) && !isSharedBundle && LCSharedUtils.certificatePassword && isLiveProcess;
     DyldHooksInit([guestAppInfo[@"hideLiveContainer"] boolValue], hookDlopen, [guestAppInfo[@"spoofSDKVersion"] unsignedIntValue]);
     
     if([guestContainerInfo[@"spoofIdentifierForVendor"] boolValue]) {

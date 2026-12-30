@@ -55,6 +55,7 @@ final class UpdateManager: ObservableObject {
         }
         await installAutomatic()
         await renewWebsites()
+        await UpdaterCopy.planWarnings()
     }
 
     /// In the moment iOS gave (UpdateBackground).
@@ -86,6 +87,7 @@ final class UpdateManager: ObservableObject {
         guard !isChecking, DataManager.shared.model.multiLCStatus != 2 else { return }
         isChecking = true
         defer { isChecking = false }
+        await UpdaterCopy.look()
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
         if let entries = await entries(in: Self.ownSource) {
             own = UpdateRules.own(version, in: entries)
