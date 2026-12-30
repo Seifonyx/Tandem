@@ -17,6 +17,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "4.0.12",
+          "buildVersion": "4.0.12",
+          "date": "2026-12-30T19:43:46Z",
+          "localizedDescription": "• An update of Tandem or of another app shows how far it is, step by step.\n• Tandem says when it was updated, or that the update didn't work, with a notification and above your apps.\n\nBuild 988",
+          "downloadURL": "https://github.com/Seifonyx/Tandem/releases/download/v4.0.12/Tandem.ipa",
+          "size": 35180402,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "4.0.8",
           "buildVersion": "4.0.8",
           "date": "2026-12-27T16:47:50Z",
@@ -110,6 +119,7 @@
         ],
         "privacy": {
           "NFCReaderUsageDescription": "The guest app is requesting for this permission.",
+          "NSAlarmKitUsageDescription": "The guest app is requesting for this permission.",
           "NSAppleMusicUsageDescription": "The guest app is requesting for this permission.",
           "NSBluetoothAlwaysUsageDescription": "The guest app is requesting for this permission.",
           "NSBluetoothPeripheralUsageDescription": "The guest app is requesting for this permission.",
@@ -139,8 +149,7 @@
           "NSSensorKitUsageDescription": "The guest app is requesting for this permission.",
           "NSSiriUsageDescription": "The guest app is requesting for this permission.",
           "NSSpeechRecognitionUsageDescription": "The guest app is requesting for this permission.",
-          "NSUserTrackingUsageDescription": "The guest app is requesting for this permission.",
-          "NSAlarmKitUsageDescription": "The guest app is requesting for this permission."
+          "NSUserTrackingUsageDescription": "The guest app is requesting for this permission."
         }
       }
     }
