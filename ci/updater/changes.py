@@ -164,6 +164,59 @@ private enum TandemConnection {
 
 private struct AppleIDStep: View {
 """),
+    # A folder of its own. AltStore's data is in the same shared storage: at its first start on the phone (30 December 2026) the updater renamed
+    # AltStore's database and then couldn't read it, and its cleaning would have deleted the apps AltStore keeps there.
+    ("Shared/Extensions/FileManager+SharedDirectories.swift",
+     """        let sharedDirectoryURL = self.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
+        return sharedDirectoryURL
+""", """        guard let group = self.containerURL(forSecurityApplicationGroupIdentifier: appGroup) else { return nil }
+        let own = group.appendingPathComponent("TandemUpdater", isDirectory: true)
+        try? self.createDirectory(at: own, withIntermediateDirectories: true)
+        return own
+"""),
+    ("SideBackup/BackupEngine.swift", """        let backupsDirectory = sharedDirectoryURL.appendingPathComponent("Backups")
+        
+        // Use temporary""", """        let backupsDirectory = sharedDirectoryURL.appendingPathComponent("TandemUpdater").appendingPathComponent("Backups")
+        
+        // Use temporary"""),
+    ("SideBackup/BackupEngine.swift", """        let backupsDirectory = sharedDirectoryURL.appendingPathComponent("Backups")
+        let appBackupDirectory""", """        let backupsDirectory = sharedDirectoryURL.appendingPathComponent("TandemUpdater").appendingPathComponent("Backups")
+        let appBackupDirectory"""),
+    # and the database that build 1 renamed gets its name back
+    ("SideStore/MaintenanceManager.swift", """    func migrateDatabaseFiles() async {
+        let fileManager = FileManager.default
+""", """    /// Only one that isn't the updater's own, and never over one that AltStore has made since.
+    func putAltStoreDatabaseBack() {
+        let files = FileManager.default
+        guard let group = Bundle.main.altstoreAppGroup.flatMap({ files.containerURL(forSecurityApplicationGroupIdentifier: $0) }) else { return }
+        let folder = group.appendingPathComponent("Database", isDirectory: true)
+        let renamed = folder.appendingPathComponent("SideStore.sqlite"), right = folder.appendingPathComponent("AltStore.sqlite")
+        guard files.fileExists(atPath: renamed.path) else { return }
+        guard !files.fileExists(atPath: right.path) else {
+            debugLog("[Tandem] AltStore has a new database already: the renamed one stays where it is")
+            return
+        }
+        guard let about = try? NSPersistentStoreCoordinator.metadataForPersistentStore(ofType: NSSQLiteStoreType, at: renamed, options: [NSReadOnlyPersistentStoreOption: true]),
+              !DatabaseManager.shared.persistentContainer.managedObjectModel.isConfiguration(withName: nil, compatibleWithStoreMetadata: about) else {
+            debugLog("[Tandem] the database in AltStore's folder isn't AltStore's, or can't be read: left as it is")
+            return
+        }
+        // the main file last: until it is there, the next start tries again
+        for end in ["-wal", "-shm", ""] {
+            let from = folder.appendingPathComponent("SideStore.sqlite" + end), to = folder.appendingPathComponent("AltStore.sqlite" + end)
+            guard files.fileExists(atPath: from.path) else { continue }
+            do { try files.moveItem(at: from, to: to) } catch {
+                debugLog("[Tandem] AltStore's database could not be put back: \\(error.localizedDescription)")
+                return
+            }
+        }
+        debugLog("[Tandem] AltStore's database has its own name again")
+    }
+
+    func migrateDatabaseFiles() async {
+        putAltStoreDatabaseBack()
+        let fileManager = FileManager.default
+"""),
 ]
 
 root = pathlib.Path(sys.argv[1])

@@ -180,6 +180,9 @@ Ask before deleting anything in the phone's container.
   the sign-in offers to cancel that one, and every app signed with it would stop opening.
 - Tandem's shared data is in AltStore's group (`appGroupID` takes the one with an `Apps` folder). SideStore's own code drops that group at a renewal,
   which would cost the certificate and the shared apps, so `changes.py` keeps it. Look at this again whenever `CODE` is changed.
+- Its own data is in `TandemUpdater/` in that group, never beside AltStore's: build 1 renamed AltStore's database at its first start on the phone
+  (30 December 2026) and couldn't read it. Build 2 puts it back (`putAltStoreDatabaseBack`). It starts knowing no apps but Tandem: others have to be
+  installed from their source in it once before it renews them.
 - Extensions are always kept (`keepAll`): SideStore otherwise takes away those it doesn't know, and Slate is one.
 - It reaches the phone's installer through WireGuard and `SideStore.conf`: LocalDevVPN was in no App Store on 30 December 2026.
 - `planWarnings`: iOS itself says when Tandem runs out, 2 days and 12 hours before.
