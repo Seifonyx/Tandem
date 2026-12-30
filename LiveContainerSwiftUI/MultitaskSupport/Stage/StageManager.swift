@@ -791,7 +791,7 @@ import UIKit
         isAway = true
         tell("io.github.seifonyx.tandem.left")
         save()
-        for uuid in order.recents { log("left with \(describe(.app(uuid)))\(apps[uuid]?.isAsleep == true ? ", asleep" : "")\(order.current == uuid ? ", on screen" : "")") }
+        for uuid in order.recents { log("left with \(describe(.app(uuid)))\(apps[uuid]?.isAsleep == true ? ", asleep" : "")\(order.current == uuid ? ", on screen" : "")\(apps[uuid]?.controller?.appSceneVC?.playerNote ?? "")") }
     }
 
     @objc private func cameBack() {

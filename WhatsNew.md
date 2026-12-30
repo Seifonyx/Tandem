@@ -3,6 +3,7 @@
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
 ## 4.0.11
+- Tapping a song's or video's name on the Lock Screen, in Control Center or in the Dynamic Island opens Tandem.
 - An app opened by a shortcut opens inside Tandem, also when Tandem wasn't running. It took Tandem's place before, without the switch button.
 - The switch button comes back within a second if anything ever covers or hides it.
 - Tandem has its own icon: two screens, one behind the other.

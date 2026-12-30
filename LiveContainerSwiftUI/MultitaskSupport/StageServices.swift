@@ -118,6 +118,14 @@ extension AppSceneViewController {
         return state.page.pointee.ready != 0
     }
 
+    /// For the log: whether a tap on what it plays, outside Tandem, opens Tandem (TDNowPlaying.m).
+    @MainActor var playerNote: String {
+        guard let state = sharedState, state.isWritten, state.page.pointee.player != 0 else { return "" }
+        let said = state.page.pointee.player
+        let parts = [said & UInt32(TD_PLAYER_TOLD) != 0 ? "its player" : nil, said & UInt32(TD_PLAYER_WEB) != 0 ? "its page's player" : nil].compactMap { $0 }
+        return parts.isEmpty ? ", iOS can't be told whose player it is" : ", \(parts.joined(separator: " and ")) opens Tandem"
+    }
+
     /// An app nobody sees looks less often how it wants its status bar.
     @MainActor func setHidden(_ isHidden: Bool) {
         guard let state = sharedState, state.isWritten else { return }

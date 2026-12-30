@@ -18,6 +18,8 @@
 #import "Tweaks/Tweaks.h"
 #import "Tweaks/TDUpdater.h"
 #import "Tweaks/TDLaunchChoice.h"
+
+void TDNowPlayingStart(void);
 #include <mach-o/ldsyms.h>
 
 extern char **environ;
@@ -728,6 +730,8 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
         *path = oldPath;
         return appError;
     }
+
+    if(isLiveProcess && !isSideStore) TDNowPlayingStart();
 
     // Go!
     NSLog(@"[LCBootstrap] jumping to main %p", appMain);

@@ -27,6 +27,9 @@ static dispatch_source_t guardTimer;
 static NSMutableSet<NSNumber *> *markedFiles;
 static TDAppState *state;
 
+/// Nil in an app that has none.
+TDAppState *TDAppStatePage(void) { return state; }
+
 /// Only on guardQueue.
 static void markOpenFiles(void) {
     pid_t pid = getpid();
