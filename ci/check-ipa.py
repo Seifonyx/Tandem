@@ -71,6 +71,16 @@ with tempfile.TemporaryDirectory() as tmp:
         check("%s is in the app" % framework, found)
     shared = open(os.path.join(app, "Frameworks", "LiveContainerShared.framework", "LiveContainerShared"), "rb").read()
     check("open apps let iOS pause them with a file locked", b"io.github.seifonyx.tandem.guard" in shared and b"can-suspend-locked" in shared)
+    updater = os.path.join(app, "Frameworks", "SideStoreApp.framework")
+    if os.path.exists("updater.json"):
+        offer = json.load(open("updater.json", encoding="utf-8"))
+        check("the updater is in it", os.path.exists(os.path.join(updater, "SideStore")))
+        if os.path.exists(updater):
+            check("the updater is the one updater.json names", plistlib.load(open(os.path.join(updater, "TDUpdater.plist"), "rb"))["build"] == offer["build"])
+            check("what connects the two is in it", os.path.exists(os.path.join(app, "Frameworks", "SideStoreSupport.framework", "SideStoreSupport")))
+            check("sidestore:// opens it", any("sidestore" in t.get("CFBundleURLSchemes", []) for t in info["CFBundleURLTypes"]))
+            check("Shortcuts can renew the apps", "RefreshAllIntent" in info["INIntentsSupported"] and os.path.exists(os.path.join(app, "Metadata.appintents")))
+            check("Tandem can read which updater to open", b"TandemUpdater" in shared)
     site = os.path.join(app, "Website.zip")
     check("the app for websites is there", os.path.exists(site))
     if os.path.exists(site):

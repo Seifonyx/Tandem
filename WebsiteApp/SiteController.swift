@@ -211,6 +211,9 @@ final class SiteController: UIViewController {
     }
 
     private func fullScreenChanged(_ state: Int) {
+        // WebKit keeps the page clear of the home bar, and of 8 points more, in full screen too: a black line under the video.
+        // It puts its own way back when full screen ends.
+        if state == 2 { web.scrollView.contentInsetAdjustmentBehavior = .never }
         let size = view.window?.bounds.size ?? .zero
         Place.log("full screen: \(["no", "coming", "yes", "going"].indices.contains(state) ? ["no", "coming", "yes", "going"][state] : "\(state)"), \(Int(size.width))x\(Int(size.height))")
     }

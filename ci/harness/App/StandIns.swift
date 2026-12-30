@@ -63,6 +63,7 @@ public final class AppSceneViewController: UIViewController {
     var hasDrawn: Bool? { Date().timeIntervalSince(made) > 0.6 }
     private(set) var isSaidHidden = false
     func startedAnew() {}
+    let playerNote = ""
     func setHidden(_ isHidden: Bool) { isSaidHidden = isHidden }
 }
 

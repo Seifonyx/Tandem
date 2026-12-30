@@ -149,6 +149,21 @@ final class Eyes: NSObject, WKScriptMessageHandler {
         left -= 1;
         tell({ say: line });
       }
+      // how smooth a video is in full screen: the pictures the player had to leave out, every 10 seconds
+      var film = null, reports = 0, seen = null;
+      function look() {
+        var now = film && film.isConnected && !film.paused && document.fullscreenElement && film.getVideoPlaybackQuality ? film.getVideoPlaybackQuality() : null;
+        if (now && seen && reports < 60) {
+          reports += 1;
+          tell({ say: 'full screen video: ' + (now.totalVideoFrames - seen.total) + ' pictures in 10 s, ' + (now.droppedVideoFrames - seen.dropped) + ' left out' });
+        }
+        seen = now ? { total: now.totalVideoFrames, dropped: now.droppedVideoFrames } : null;
+      }
+      addEventListener('playing', function (event) {
+        if (!event.target || event.target.localName !== 'video') return;
+        if (!film) setInterval(look, 10000);
+        film = event.target;
+      }, true);
       ['play', 'playing', 'waiting', 'stalled', 'error', 'ended'].forEach(function (name) {
         document.addEventListener(name, function (event) {
           var player = event.target;

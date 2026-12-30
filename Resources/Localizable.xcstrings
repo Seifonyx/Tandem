@@ -1,6 +1,72 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "td.install.running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tandem is being updated"
+          }
+        }
+      }
+    },
+    "td.install.running.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS is still at it and closes Tandem when the new one is in. Please wait a moment."
+          }
+        }
+      }
+    },
+    "td.install.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tandem was updated"
+          }
+        }
+      }
+    },
+    "td.install.done.about %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is version %@. Your apps and what is in them are still there."
+          }
+        }
+      }
+    },
+    "td.install.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The update didn't work"
+          }
+        }
+      }
+    },
+    "td.install.failed.about %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@ wasn't installed. Tandem and your apps are as they were. Try again in the updater."
+          }
+        }
+      }
+    },
     "td.updates.badFile" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -74,6 +140,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Close %@ first, then update it."
+          }
+        }
+      }
+    },
+    "td.runsout.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tandem needs to be renewed"
+          }
+        }
+      }
+    },
+    "td.runsout.body %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It opens until %@. Your apps and what is in them stay. Don't delete Tandem."
           }
         }
       }

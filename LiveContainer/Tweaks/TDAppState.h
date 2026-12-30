@@ -13,6 +13,9 @@
 #define TD_APP_STATE_FILE ".tandem-state"
 #define TD_APP_STATE_MAGIC 0x54444131u
 #define TD_BAR_HIDDEN 16
+#define TD_PLAYER_TOLD 1u
+#define TD_PLAYER_WEB 2u
+#define TD_PLAYER_REFUSED 4u
 
 typedef struct {
     uint32_t magic;
@@ -31,6 +34,8 @@ typedef struct {
     uint32_t ready;
     /// Written by Tandem: 1 while the app is open behind another one.
     uint32_t hidden;
+    /// Whether iOS knows that a tap on what it plays opens Tandem (TD_PLAYER_...).
+    uint32_t player;
 } TDAppState;
 
 #endif

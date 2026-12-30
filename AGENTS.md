@@ -9,7 +9,8 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - Keep changes to LiveContainer's files small, so its updates still merge. Tandem's own code has its own files.
 - Tandem's strings start with `td.`, its settings with `TD`. Plain words, no jargon.
 - Nothing is "fixed" until the owner has confirmed it on the phone. Whatever is changed logs proof (TandemLog).
-- LiveContainer's icon stays until the owner has described the one they want.
+- The icon is Tandem's own since 4.0.11 (the owner chose it on 30 December 2026): the dark one, also on a light Home Screen. `ci/icon/make.py` draws it into
+  `build/icon`; `dark.png` goes to `AppIcon1024.png`, `AppIconDark1024.png` and `screenshots/`, `tinted.png` to `AppIconDark1024 1.png`.
 - Everything is free: GitHub's standard Macs only.
 
 ## Full screen multitasking (LiveContainerSwiftUI/MultitaskSupport/Stage)
@@ -31,6 +32,13 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - An app that starts has its card over it (`cover`) until it says in `.tandem-state` that its first screen is up (`ready`), 6 seconds at
   most. `StageServices` keeps that page mapped while the app is open, and clears it before each start (`startedAnew`). Tandem writes
   `hidden` in it, so an app nobody sees looks at its status bar every 2 seconds instead of twice a second.
+- `TDLaunchChoice.h`: an app asked for by LaunchAppExtension (Shortcuts) or the share sheet while Tandem isn't running used to be started in Tandem's place by
+  `LCBootstrap`, so without the handle. In full screen mode Tandem starts and the link opens it inside (`stage: ... it opens inside` in the log).
+- `TDNowPlaying.m`, in every open app: tells iOS that what plays belongs to Tandem. An app goes by its own name (com.spotify.client), which isn't installed, so a
+  tap on the name in iOS's player opened nothing. For web pages WebKit gets the name through `presentingApplicationAuditToken` (iOS 18.4) and a changed answer to
+  `bundleProxyWithAuditToken:`; the token stays the app's own, or the sound would follow Tandem's state. iOS doesn't tell Tandem that it was opened by such
+  a tap, so the app that was last on screen shows. The log says `left with Vesper, its player opens Tandem`. Confirmed on the phone on 30 December 2026.
+- `keepHandle` looks once a second whether the handle is on top, and says what was over it.
 - With one app open a tap on the handle switches (`jump`): the phone's log of 26 December 2026 had five visits to the switcher with one card.
 - `StageRefresh` counts the pictures of every movement. The log says `moved with 48 pictures, 0 late, the longest took 9 ms`: late means over
   25 ms, so a stutter in Tandem itself. What an app draws isn't in it.
@@ -88,6 +96,9 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - A see-through icon gets the site's own colour behind it, or whatever it can be seen on (`SiteRules.backdrop`).
 - The web view sits in `PageHolder` without constraints: full screen moves it to WebKit's own window, where they are lost and the
   video was gone once the phone was turned (seen on the simulator, 26 December 2026).
+- In full screen WebKit keeps a page clear of the home bar and of 8 points more, so 28 points under a video stayed black (the owner's
+  screenshot, 29 December 2026). `fullScreenChanged` turns that off, and WebKit puts it back at the end. The log says every 10 seconds
+  `full screen video: 240 pictures in 10 s, 0 left out`: how smooth the video itself is.
 - Nothing in it is made for one particular site.
 - `WebExtensions.swift` (Tandem) keeps the ad list and the extensions in `Documents/Tandem/Extensions` and copies what is on for a website
   into its app, `TandemExtensions/` (`set.json` says what). `WebsiteApp/Extensions.swift` reads it. An open
@@ -139,11 +150,78 @@ apps open at once, each full screen, with switching the apps never notice; and a
   Codemagic builds it: `codemagic.yaml` runs `ci/codemagic.sh`, which is `ci/ci.sh` without the check runs. Started by hand on
   codemagic.io (250 free minutes a month, billing stays off); its log ends with the PASS/FAIL lines, and `Tandem.ipa` and
   `results.zip` are its artifacts. `[sites]` in the last commit's message tries only the website app, for finding a fault cheaply. It has no GitHub token, so it publishes nothing.
+- Bitrise is the second one since 30 December 2026: `bitrise.yml`, the same `ci/codemagic.sh`. Without a card it is 6 builds in all, and one that was
+  cancelled counts too. One at a time: a second one started beside a running one was thrown away ("credits exhausted"). The 6 were used up on 30 December 2026. Pay-As-You-Go stays off.
+- CircleCI is the third one, and the one to use: `.circleci/config.yml`, 30,000 free credits a month at 200 a minute, so 150 minutes, no card. It has
+  Xcode 26.6 and 27.3. Started by hand on branch and `what`: `all` builds the updater and a Tandem with it inside, `tandem` or `updater` one of them. A
+  push starts nothing. First build 30 December 2026: `all` took 16 minutes (about 3,200 credits), every check passed. Its files are public by address (`output.circle-artifacts.com`).
 - Tests: `ci/tests/main.swift` (rules) and `ci/harness` (the real Stage code over stand-in apps, driven by touches).
   An app really running inside Tandem can only be tested on the phone.
 - Why an app ended on the phone: `pymobiledevice3 crash ls --mobdev2`, then the `LiveProcess-….ips` of that minute.
+
+## Slate, the owner's keyboard, goes into every .ipa that is installed or released
+- It is a project of its own (`D:/Development/Projects/Keyboard`) and lives in Tandem as the extension `com.kdt.livecontainer.Keyboard`. A Tandem
+  installed without it takes the keyboard off the phone. So after the .ipa is checked, and before it is signed or installed:
+  `D:/Development/Tools/pmd/Scripts/python.exe -X utf8 D:/Development/Projects/Keyboard/tools/into_tandem.py <Tandem.ipa> D:/Development/Projects/Keyboard/build/Keyboard.appex.zip <new name>.ipa`
+- Good output says "whole", "the keyboard can be started" and "= 6 App IDs". Only the new file goes to the owner. The keyboard isn't built here.
+- Public releases have it too, from the first one after 4.0.8 (the owner's decision, 28 December 2026). `ci/publish.sh` puts it in through
+  `ci/with-slate.sh` and publishes nothing without it, so a release is made on this PC. README.md credits its word lists.
+- No release with Slate before the owner has said that it types properly on the phone. It had only been in the simulator by then.
+- 4.0.8 and older are offered without it: an update to one of those removes the keyboard. Until the next release the owner updates from this PC.
+- If the bundle ID or `Payload/LiveContainer.app` ever changes, the keyboard has to be rebuilt to match.
 
 ## The phone's log
 `Documents/Tandem/tandem.log`, over Wi-Fi (try again if the phone isn't found):
 `MSYS_NO_PATHCONV=1 D:/Development/Tools/pmd/Scripts/pymobiledevice3 apps pull --mobdev2 com.kdt.livecontainer.7938U8PBVR "Documents/Tandem/tandem.log" tandem.log`
 Ask before deleting anything in the phone's container.
+
+## Tandem's own updater (branch test/updater)
+- SideStore's open code inside Tandem renews and updates from the phone, with the changed AltServer on this PC as the way back. Its parts:
+  `Tweaks/TDUpdater.m` picks which updater is opened, `UpdaterRules.swift` and `UpdaterCopy.swift` fetch a newer one.
+- It can be replaced without a new Tandem, because a new Tandem would need the sign-in that is broken: `updater.json` on `main` names a zip, its
+  SHA-256 and build. The copy is signed on the phone like any app inside and lies in `Documents/SideStore/TandemUpdater`. Two starts that fail, and
+  the one inside Tandem is used again. `settings` in the same file mends only what it tells Apple (`customAnisette…`).
+- `ci/updater/build.sh` builds it (Bitrise's workflow `updater`): LiveContainer's SideStore at the commit in `ci/updater/version`, `changes.py` on top, and
+  `as_library.py` makes the program loadable. `BUILD` counts up with each one offered. `into_app.py` puts the one `updater.json` names into Tandem.
+- `TandemUpdates.swift` in it: "Refresh All Apps" installs newer versions too, other apps first, Tandem last because iOS closes it for that.
+- It signs with the certificate Tandem already has: `XPCClient.m` hands it over in memory, `changes.py` uses it when Apple still lists it. Otherwise
+  the sign-in offers to cancel that one, and every app signed with it would stop opening.
+- Tandem's shared data is in AltStore's group (`appGroupID` takes the one with an `Apps` folder). SideStore's own code drops that group at a renewal,
+  which would cost the certificate and the shared apps, so `changes.py` keeps it. Look at this again whenever `CODE` is changed.
+- Its own data is in `TandemUpdater/` in that group, never beside AltStore's: build 1 renamed AltStore's database at its first start on the phone
+  (30 December 2026) and couldn't read it. Build 2 puts it back (`putAltStoreDatabaseBack`). It starts knowing no apps but Tandem: others have to be
+  installed from their source in it once before it renews them.
+- Extensions are always kept (`keepAll`): SideStore otherwise takes away those it doesn't know, and Slate is one.
+- It reaches the phone's installer through WireGuard and `SideStore.conf`: LocalDevVPN was in no App Store on 30 December 2026.
+- iOS 26.4 and later close the old (lockdown) way to an app on the phone itself: `Broken pipe`. It needs a RemotePairing file (`identifier`, `public_key`,
+  `private_key`), made on this PC over the cable without a question on the phone (`com.apple.dt.remotepairingdeviced.lockdown`). Put into
+  `Documents/SideStore/Documents/ALTPairingFile.mobiledevicepairing`, the updater takes it in at its next start. The PC's copy is in `build/pairing` (never online).
+- WireGuard greets it again some 20 seconds after it was opened, so a renewal waits (`waitForWireGuard`).
+- First renewal without the PC: 30 December 2026, 16:16, build 2, Tandem alone. Build 3 renews its parts as well (`useMainProfile`). What is on the phone:
+  the profiles' dates over the cable (`MisagentService.copy_all`), never only what the updater shows.
+- Without Wi-Fi (`TandemMobile.swift`, build 6): on mobile data iOS lets nothing new in to its installer, whatever the VPN; in Airplane Mode it does
+  (seen on the phone, 30 December 2026). WireGuard stops in Airplane Mode, Clash Mi goes on: `ci/updater/clash-mi.yaml`.
+  sing-box and Karing have taken the needed setting (`loopback_address`) out of their App Store versions. So: everything from Apple first, then Airplane Mode for
+  the installing. "Refresh All Apps" comes back in between, so a shortcut can switch: refresh, Airplane Mode on, refresh, Airplane Mode off.
+  Clash Mi is on only for the installing: with it on for the internet part, the sign-in helpers (anisette) timed out one after another.
+  Proven with build 7 on 30 December 2026 on 5G: by hand at 18:00 (let in 15 s after it asked) and by a shortcut that started the updater
+  anew at 18:04 (51 s in all), 8 of 8 profiles each time. The shortcut: refresh, refresh, Clash Mi on, wait 3, Airplane Mode on, wait 5, refresh, Airplane
+  Mode off, Clash Mi off, WireGuard on. Without a VPN it doesn't work: on 127.0.0.1 and the tunnel's own address the call is taken, then hung up or left silent.
+  The log says `[Tandem] mobile: ...` and `[Tandem] who answers, Wi-Fi off: ...`. Newer versions of apps wait for Wi-Fi.
+- `TandemProgress.swift` (build 9): a panel with the five steps while an app is installed. iOS closes Tandem at the last one, so the updater writes
+  `TandemUpdater/installing.json` in the app group and leaves two notifications (after 4 and 60 seconds). `WidgetShared/OwnInstall.swift` tells how it ended:
+  each installation lies in a folder with a new name. Tandem says it above the apps, its widget (if there is one) by a notification. Confirmed on the phone with 4.0.12 on 30 December 2026 (not the widget's part).
+- A green tile tapped while iOS replaces Tandem says `com.apple.extensionKit.errorDomain error 2` (once, 30 December 2026, 9:00 PM, install began 8:59:56). Likely
+  because its helper is replaced too; two recorded taps afterwards, one with Tandem closed, worked. Look again if it comes without an update.
+- Installing a newer Tandem without Wi-Fi goes the same way as a renewal: `SendAppOperation` waits for Airplane Mode. The .ipa gets to the phone as a draft release
+  (only seen when signed in to GitHub): the chat takes 30 MB at most.
+- `ALTAppGroups` in an app's Info.plist is how it finds the storage it shares with its widget (Setpoint). SideStore no longer writes it, build 4 does.
+- `planWarnings`: iOS itself says when Tandem runs out, 2 days and 12 hours before. A renewal doesn't change the profile inside Tandem, so from
+  4.0.10 on the day comes from the updater's `TandemUpdater/widget_data.json` in the app group when that one is later.
+- Proven on the phone on 30 December 2026: a copy fetched, signed and opened by itself (builds 2 and 3), and at 16:32 all six parts of Tandem renewed
+  at the first tap (build 3). At 16:50 Shortcuts renewed Tandem and Setpoint by itself (the updater had been opened 7 minutes before).
+  Installing a newer Tandem: 4.0.11 on mobile data at 19:08, 4.0.12 on Wi-Fi at 20:59, both on 30 December 2026.
+  Not yet: a renewal by Shortcuts long after Tandem was closed (the 7:00 run).
+- GitHub shows a new `updater.json` up to 5 minutes late: an updater offered just before Tandem is opened isn't seen until it is opened again.
+- The PC's own signing tool: SideSign's CLI in Ubuntu, `~/updater/SideSign`, built with a stand-in for its emulator (`~/updater/AnisetteKit`).
+- SideStore takes no contributions written by an AI: never open a pull request there.

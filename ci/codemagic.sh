@@ -1,5 +1,5 @@
 #!/bin/bash
-# One build on Codemagic (codemagic.yaml): ci/ci.sh with nothing sent to GitHub, so it needs no token.
+# One build on Codemagic (codemagic.yaml) or Bitrise (bitrise.yml): ci/ci.sh with nothing sent to GitHub, so it needs no token.
 # Its log ends with the "-- PASS/FAIL" lines; results.zip has the logs and the tests' pictures.
 set -u
 cd "$(dirname "$0")/.."

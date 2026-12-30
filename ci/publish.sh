@@ -11,6 +11,10 @@ V=$(sh ci/version.sh)
 TMP=${RUNNER_TEMP:-/tmp}
 IPA=build/out/Tandem.ipa
 [ -f $IPA ] || { echo "nothing to publish: no .ipa"; exit 1; }
+# what is offered has Slate inside, or an update would take the keyboard off the owner's phone (ci/with-slate.sh)
+sh ci/with-slate.sh $IPA build/out/with-slate/Tandem.ipa || exit 1
+cp "$(dirname $IPA)/permissions.json" build/out/with-slate/ || exit 1  # the keyboard asks for none of its own
+IPA=build/out/with-slate/Tandem.ipa
 
 {
     printf '## New in Tandem %s\n\n' "$V"

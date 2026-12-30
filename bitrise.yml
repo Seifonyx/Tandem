@@ -1,0 +1,50 @@
+# Builds and tests Tandem on Bitrise's free Mac (500 minutes a month), beside Codemagic (codemagic.yaml).
+# "tandem" is Tandem itself, "updater" the updater that goes into it (ci/updater).
+# Started by hand only: there is no trigger, so a push never uses minutes. AGENTS.md, "Build, test and release".
+format_version: "13"
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: ios
+meta:
+  bitrise.io:
+    stack: osx-xcode-26.6.x
+workflows:
+  tandem:
+    title: Build and test
+    steps:
+    - git-clone@8:
+        inputs:
+        - clone_depth: "-1" # the build number is the number of commits
+        - update_submodules: "yes"
+    - script@1:
+        title: Build and test
+        timeout: 3000
+        inputs:
+        - content: |-
+            bash ci/codemagic.sh; st=$?
+            # Bitrise refuses to keep an .ipa that isn't signed for a phone, so it goes into a zip
+            mkdir -p build/keep; cp build/out/results.zip build/keep/
+            [ ! -f build/out/Tandem.ipa ] || (cd build/out && zip -q0 ../keep/Tandem-ipa.zip Tandem.ipa permissions.json)
+            exit $st
+    - deploy-to-bitrise-io@3:
+        is_always_run: true
+        inputs:
+        - deploy_path: build/keep
+        - is_enable_public_page: "false"
+  updater:
+    title: The updater alone
+    # SideStore's own builds use this Xcode; Tandem's stays on 26.6
+    meta:
+      bitrise.io:
+        stack: osx-xcode-27.3.x
+    steps:
+    - git-clone@8: {}
+    - script@1:
+        title: Build the updater
+        timeout: 2400
+        inputs:
+        - content: bash ci/updater/build.sh
+    - deploy-to-bitrise-io@3:
+        is_always_run: true
+        inputs:
+        - deploy_path: build/out
+        - is_enable_public_page: "false"

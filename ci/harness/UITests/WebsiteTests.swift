@@ -201,6 +201,8 @@ final class WebsiteTests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(2)
         picture("website full screen on its side")
+        // down to the edge: no black line where the home bar is
+        waitFor("room \(Int(app.frame.width))x\(Int(app.frame.height))")
         waitFor("is full")
         app.webViews.buttons["Full"].tap()
         waitFor("not full")

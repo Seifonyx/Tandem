@@ -16,6 +16,10 @@
 #include <stdlib.h>
 #include "../litehook/src/litehook.h"
 #import "Tweaks/Tweaks.h"
+#import "Tweaks/TDUpdater.h"
+#import "Tweaks/TDLaunchChoice.h"
+
+void TDNowPlayingStart(void);
 #include <mach-o/ldsyms.h>
 
 extern char **environ;
@@ -363,6 +367,10 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
     } else {
         bundlePath = [[NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:@"Frameworks/SideStoreApp.framework"] path];
     }
+    if (isSideStore) {
+        // Tandem: a newer copy of it may be used instead
+        bundlePath = TDUpdaterPath(bundlePath, isLiveProcess ? [lcUserDefaults stringForKey:@"specifiedSideStoreContainerPath"] : [docPath stringByAppendingPathComponent:@"SideStore"]);
+    }
     
 
     guestAppInfo = [NSDictionary dictionaryWithContentsOfFile:[NSString stringWithFormat:@"%@/LCAppInfo.plist", bundlePath]];
@@ -606,7 +614,7 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
     // ignore setting handler from guest app
     litehook_rebind_symbol(LITEHOOK_REBIND_GLOBAL, NSSetUncaughtExceptionHandler, hook_do_nothing, nil);
     
-    BOOL hookDlopen = !isSideStore && !isSharedBundle && LCSharedUtils.certificatePassword && isLiveProcess;
+    BOOL hookDlopen = (!isSideStore || TDUpdaterIsCopy()) && !isSharedBundle && LCSharedUtils.certificatePassword && isLiveProcess;
     DyldHooksInit([guestAppInfo[@"hideLiveContainer"] boolValue], hookDlopen, [guestAppInfo[@"spoofSDKVersion"] unsignedIntValue]);
     
     if([guestContainerInfo[@"spoofIdentifierForVendor"] boolValue]) {
@@ -723,6 +731,8 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
         return appError;
     }
 
+    if(isLiveProcess && !isSideStore) TDNowPlayingStart();
+
     // Go!
     NSLog(@"[LCBootstrap] jumping to main %p", appMain);
     int ret;
@@ -744,6 +754,22 @@ static void exceptionHandler(NSException *exception) {
     } else {
         [lcUserDefaults setObject:error forKey:@"error"];
     }
+}
+
+/// Tandem: whether Tandem itself starts for an app that was asked for from outside, and opens it inside (TDLaunchChoice.h).
+static BOOL TDStartsTandemFor(NSString *app) {
+    NSURL *extension = [lcMainBundle.builtInPlugInsURL URLByAppendingPathComponent:@"LiveProcess.appex"];
+    if([app isEqualToString:@"builtinSideStore"] || ![NSFileManager.defaultManager fileExistsAtPath:extension.path]) return NO;
+    NSString *documents = [NSString stringWithFormat:@"%s/Documents", getenv("LC_HOME_PATH")];
+    NSString *shared = [LCSharedUtils.appGroupPath.path stringByAppendingPathComponent:@"LiveContainer"];
+    NSDictionary *info = nil;
+    for(NSString *place in @[documents, shared ?: documents]) {
+        info = info ?: [NSDictionary dictionaryWithContentsOfFile:[NSString stringWithFormat:@"%@/Applications/%@/LCAppInfo.plist", place, app]];
+    }
+    // one that isn't there is told in Tandem as well
+    NSNumber *mode = [lcSharedDefaults objectForKey:@"LCMultitaskMode"], *multitasks = [lcUserDefaults objectForKey:@"LCLaunchInMultitaskMode"];
+    return TDOpensInTandem(mode ? mode.integerValue : -1, multitasks ? multitasks.boolValue : -1,
+                           [info[@"MultitaskSpecified"] integerValue], [info[@"classicMode"] boolValue]);
 }
 
 int LiveContainerMain(int argc, char *argv[]) {
@@ -780,6 +806,12 @@ int LiveContainerMain(int argc, char *argv[]) {
         [lcSharedDefaults removeObjectForKey:@"LCLaunchExtensionBundleID"];
         if (selectedContainer) [lcSharedDefaults removeObjectForKey:@"LCLaunchExtensionContainerName"];
         if (launchUrl) [lcSharedDefaults removeObjectForKey:@"LCLaunchExtensionLaunchURL"];
+
+        if (!isLiveProcess && TDStartsTandemFor(selectedApp)) {
+            // Tandem: the link that comes with it opens the app inside, with the switch button
+            [lcUserDefaults setObject:selectedApp forKey:@"TDOpensInTandem"];
+            selectedApp = selectedContainer = launchUrl = nil;
+        }
     } while (0);
     
     NSString* lastLaunchDataUUID;

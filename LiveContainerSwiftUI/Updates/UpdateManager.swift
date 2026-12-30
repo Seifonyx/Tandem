@@ -49,12 +49,14 @@ final class UpdateManager: ObservableObject {
 
     /// Every hour at most, when Tandem comes on screen.
     func checkIfDue() async {
+        OwnInstallNotice.shared.look()
         if Date().timeIntervalSince(lastCheck) > 3600 { await check() }
         if UserDefaults.standard.bool(forKey: Self.automaticKey), DataManager.shared.model.apps.contains(where: { $0.appInfo.updateOrigin != nil }) {
             await UpdateBackground.askToNotify()
         }
         await installAutomatic()
         await renewWebsites()
+        await UpdaterCopy.planWarnings()
     }
 
     /// In the moment iOS gave (UpdateBackground).
@@ -86,6 +88,7 @@ final class UpdateManager: ObservableObject {
         guard !isChecking, DataManager.shared.model.multiLCStatus != 2 else { return }
         isChecking = true
         defer { isChecking = false }
+        await UpdaterCopy.look()
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
         if let entries = await entries(in: Self.ownSource) {
             own = UpdateRules.own(version, in: entries)
@@ -302,6 +305,7 @@ struct UpdatesSection: View {
     private var unlinked: [LCAppModel] { model.apps.filter(UpdateLinks.needsLink) }
 
     var body: some View {
+        OwnInstallRow()
         if !manager.updates.isEmpty || manager.own != nil || !unlinked.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {

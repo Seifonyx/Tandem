@@ -80,6 +80,8 @@ import UIKit
     private let statusBar = StageStatusBar()
     private var statusBarTimer: Timer?
     private var loggedStatusBar = ""
+    private var loggedHandle = ""
+    private var handleTimer: Timer?
 
     private let tick = UIImpactFeedbackGenerator(style: .light)
     private let thump = UIImpactFeedbackGenerator(style: .medium)
@@ -242,6 +244,10 @@ import UIKit
         handle.onActivate = { [weak self] in self?.handleTapped() }
         window.addSubview(handle)
         placeHandle(savedHandlePosition, in: window.bounds.size)
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.keepHandle() } }
+        timer.tolerance = 0.3
+        RunLoop.main.add(timer, forMode: .common)
+        handleTimer = timer
     }
 
     private func sizeChanged(to size: CGSize) {
@@ -502,6 +508,40 @@ import UIKit
 
     // MARK: - Moving the handle
 
+    /// The handle is the only way out of an app. Whatever was laid over it, hid it or left it beside the screen since the last
+    /// switch, it comes back within a second, and the log says what it was.
+    private func keepHandle() {
+        guard phase == .resting, !order.reachable.isEmpty, let window = host.window, window.rootViewController?.presentedViewController == nil else { return }
+        var wrong: String?
+        if handle.superview !== window {
+            wrong = "was in another window"
+            window.addSubview(overlay)
+            overlay.frame = window.bounds
+            window.addSubview(handle)
+        } else if handle.isHidden || handle.alpha < 1 {
+            wrong = "was hidden"
+        } else if let index = window.subviews.firstIndex(of: handle),
+                  let over = window.subviews[(index + 1)...].last(where: { !$0.isHidden && $0.alpha > 0.01 && $0.frame.contains(handle.center) }) {
+            wrong = "was under \(type(of: over))"
+        }
+        if window.bounds.size != laidOutSize || !window.bounds.contains(handle.center) {
+            let isMoving = handle.gestureRecognizers?.contains { $0.state == .began || $0.state == .changed } ?? false
+            if !isMoving {
+                wrong = wrong ?? "was placed for a screen of \(Int(laidOutSize.width)) by \(Int(laidOutSize.height))"
+                laidOutSize = window.bounds.size
+                placeHandle(savedHandlePosition, in: window.bounds.size)
+            }
+        }
+        guard let wrong else { return }
+        handle.isHidden = false
+        handle.alpha = 1
+        window.bringSubviewToFront(handle)
+        if wrong != loggedHandle {
+            loggedHandle = wrong
+            log("the handle \(wrong), it is back")
+        }
+    }
+
     private var savedHandlePosition: StageHandlePosition {
         let defaults = UserDefaults.standard
         guard defaults.object(forKey: "TDHandleFraction") != nil else { return StageHandlePosition() }
@@ -751,7 +791,7 @@ import UIKit
         isAway = true
         tell("io.github.seifonyx.tandem.left")
         save()
-        for uuid in order.recents { log("left with \(describe(.app(uuid)))\(apps[uuid]?.isAsleep == true ? ", asleep" : "")\(order.current == uuid ? ", on screen" : "")") }
+        for uuid in order.recents { log("left with \(describe(.app(uuid)))\(apps[uuid]?.isAsleep == true ? ", asleep" : "")\(order.current == uuid ? ", on screen" : "")\(apps[uuid]?.controller?.appSceneVC?.playerNote ?? "")") }
     }
 
     @objc private func cameBack() {

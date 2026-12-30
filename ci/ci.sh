@@ -32,7 +32,7 @@ finish() {
 
 # 1. The rules: seconds, so a broken rule shows first.
 step "rules"
-if limit 120 swiftc -o "$RES/rules-check" LiveContainerSwiftUI/MultitaskSupport/Stage/StageLogic.swift LiveContainerSwiftUI/Updates/UpdateRules.swift LiveContainerSwiftUI/Updates/GitHubReleases.swift LiveContainerSwiftUI/Websites/SiteRules.swift LiveContainerSwiftUI/Websites/ExtensionRules.swift LiveContainerSwiftUI/HomeScreen/HomeScreenProfile.swift WidgetShared/WidgetRules.swift ci/tests/main.swift > "$RES/logic-build.txt" 2>&1; then
+if limit 120 swiftc -o "$RES/rules-check" LiveContainerSwiftUI/MultitaskSupport/Stage/StageLogic.swift LiveContainerSwiftUI/Updates/UpdateRules.swift LiveContainerSwiftUI/Updates/UpdaterRules.swift LiveContainerSwiftUI/Updates/GitHubReleases.swift LiveContainerSwiftUI/Websites/SiteRules.swift LiveContainerSwiftUI/Websites/ExtensionRules.swift LiveContainerSwiftUI/HomeScreen/HomeScreenProfile.swift WidgetShared/WidgetRules.swift WidgetShared/OwnInstall.swift ci/tests/main.swift > "$RES/logic-build.txt" 2>&1; then
     limit 30 "$RES/rules-check" | tee "$RES/logic.txt"
     grep "checks: " "$RES/logic.txt" >> "$RES/summary.txt" || say "rules checks: no result -- FAIL"
     grep "^  wrong" "$RES/logic.txt" >> "$RES/summary.txt"
@@ -87,8 +87,13 @@ if [ -d "$APP" ] && ! grep -q "ARCHIVE FAILED" "$RES/device-build.txt"; then
     fi
     rm -rf build/pack; mkdir -p build/pack/Payload
     cp -R "$APP" build/pack/Payload/
-    # like LiveContainer's own build: the part for the bundled SideStore is only in its other .ipa
-    rm -rf build/pack/Payload/LiveContainer.app/Frameworks/SideStoreSupport.framework
+    if [ -f updater.json ]; then
+        python3 ci/updater/into_app.py build/pack/Payload/LiveContainer.app updater.json 2>&1 | tee "$RES/updater.txt"
+        [ "${PIPESTATUS[0]}" = 0 ] || say "updater checks: $(tail -1 "$RES/updater.txt" | cut -c1-200) -- FAIL"
+    else
+        # like LiveContainer's own build: the part for the bundled SideStore is only in its other .ipa
+        rm -rf build/pack/Payload/LiveContainer.app/Frameworks/SideStoreSupport.framework
+    fi
     (cd build/pack && zip -qry "$OUT/Tandem.ipa" Payload -x "*.DS_Store")
     say "iPhone build checks: 1 of 1 right -- PASS ($VERSION build $BUILD_NO, $(( $(date +%s) - t0 )) s, $(du -h "$OUT/Tandem.ipa" | cut -f1))"
     python3 ci/check-ipa.py "$OUT/Tandem.ipa" > "$RES/ipa.txt" 2>&1; cat "$RES/ipa.txt"

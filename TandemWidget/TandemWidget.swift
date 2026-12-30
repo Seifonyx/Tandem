@@ -8,6 +8,7 @@
 
 import AppIntents
 import SwiftUI
+import UserNotifications
 import WidgetKit
 
 @main
@@ -36,6 +37,25 @@ private let shared: URL? = {
 }()
 
 private func allApps() -> [WidgetApp] { shared.map(WidgetPlace.apps(in:)) ?? [] }
+
+/// iOS asks its widgets again after Tandem was replaced, and nothing else of Tandem runs then: so the widget says that it is done.
+private func tellInstalled() async {
+    guard let group: URL = LCSharedUtils.appGroupPath(), var began = OwnInstall.read(in: group), began.isTold != true,
+          let here = OwnInstall.place(of: Bundle.main.bundlePath),
+          case .done(let version)? = began.outcome(here: here, running: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "", now: Date())
+    else { return }
+    // Tandem still reads it, and says the same above the apps
+    began.isTold = true
+    began.write(in: group)
+    let center = UNUserNotificationCenter.current()
+    center.removePendingNotificationRequests(withIdentifiers: OwnInstall.notifications)
+    center.removeDeliveredNotifications(withIdentifiers: OwnInstall.notifications)
+    let content = UNMutableNotificationContent()
+    content.title = "Tandem is updated"
+    content.body = "Version \(version) is ready. Your apps and what is in them are still there."
+    content.sound = .default
+    try? await center.add(UNNotificationRequest(identifier: OwnInstall.notifications[0], content: content, trigger: nil))
+}
 
 // MARK: choosing
 
@@ -120,6 +140,7 @@ struct Provider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: ChooseAppIntent, in context: Context) async -> Timeline<AppEntry> {
+        await tellInstalled()
         let (entry, next) = self.entry(configuration.app?.id, configuration.content)
         return Timeline(entries: [entry], policy: .after(next))
     }

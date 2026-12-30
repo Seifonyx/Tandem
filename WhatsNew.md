@@ -2,6 +2,25 @@
 
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
+## 4.0.12
+- An update of Tandem or of another app shows how far it is, step by step.
+- Tandem says when it was updated, or that the update didn't work, with a notification and above your apps.
+
+## 4.0.11
+- Tapping a song's or video's name on the Lock Screen, in Control Center or in the Dynamic Island opens Tandem.
+- An app opened by a shortcut opens inside Tandem, also when Tandem wasn't running. It took Tandem's place before, without the switch button.
+- The switch button comes back within a second if anything ever covers or hides it.
+- Tandem has its own icon: two screens, one behind the other.
+- Your apps can be renewed on mobile data too, with a shortcut that switches Airplane Mode on for a moment.
+- Shortcuts says what "Refresh All Apps" really did, not always that everything was refreshed.
+
+## 4.0.10
+- Tandem renews itself and your other apps on the iPhone, without a PC. "Refresh All Apps" in Shortcuts does it every day.
+- The warning that Tandem runs out knows about those renewals. It counted from the last install.
+
+## 4.0.9
+- Websites: a full screen video fills the screen down to the edge. There was a black line under it.
+
 ## 4.0.8
 - Websites: advertisements no longer take your taps. Every tap now reaches what you tapped, also while an ad wanted to open a window.
 - Websites: with the ad blocker on, a common kind of tap-stealing advertisement doesn't load at all.

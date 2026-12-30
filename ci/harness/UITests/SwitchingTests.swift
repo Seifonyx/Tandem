@@ -297,6 +297,14 @@ final class SwitchingTests: XCTestCase {
         nothingNoticed(["Music", "Browser"])
     }
 
+    func testTheHandleComesBackWhenSomethingCoversIt() {
+        app.buttons["Cover later"].tap()
+        openTwo()
+        usleep(4_000_000)
+        pull()
+        waitFor("Music")
+    }
+
     func testTheHandleCanBeMoved() {
         openTwo()
         let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))

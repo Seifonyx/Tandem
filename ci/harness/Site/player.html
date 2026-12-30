@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Player</title>
 <style>body{margin:0;background:#000;color:#fff;font:18px -apple-system}video{width:100%;height:120px;display:block}button{background:#345;border:0;color:#9cf;font:18px -apple-system;padding:8px;margin:6px}</style></head>
-<body><video id="v" playsinline></video><button id="play">Play</button><button id="full">Full</button><div id="state">player starts</div><div id="shape">not asked</div>
+<body><video id="v" playsinline></video><button id="play">Play</button><button id="full">Full</button><div id="state">player starts</div><div id="shape">not asked</div><div id="room"></div>
 <script>
 // fed piece by piece, the way streaming players on iPhones do it
 var port, Source = window.ManagedMediaSource || window.MediaSource, last = -1;
@@ -23,5 +23,7 @@ else {
 play.onclick = function () { setTimeout(function () { v.play().catch(function (e) { put('state', 'refused ' + e.name); }); }, 1500); };
 full.onclick = function () { port.postMessage('full'); last = v.currentTime; };
 var began = 0;
+function room() { put('room', 'room ' + innerWidth + 'x' + innerHeight); }
+addEventListener('resize', room); room();
 v.ontimeupdate = function () { if (!v.paused && v.currentTime > 0.3) { began = began || Date.now(); put('state', Date.now() - began > 6000 ? 'still playing' : 'playing'); } };
 </script></body></html>

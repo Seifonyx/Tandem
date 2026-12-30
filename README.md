@@ -1,3 +1,5 @@
+<img width="96" height="96" src="./screenshots/AppIcon1024.png" alt="Tandem's icon">
+
 # Tandem
 
 Tandem opens several iPhone apps at once, each filling the screen, and switches between them without stopping any of them. Music keeps playing while another app is open.
@@ -227,3 +229,5 @@ Open Xcode, edit `DEVELOPMENT_TEAM[config=Debug]` in `xcconfigs/Global.xcconfig`
 - @StephenDev0 for AltStore source support
 - @SideStore for P12 pasring code
 - @claration for original Security.framework signer implementation
+- [SideStore](https://github.com/SideStore/SideStore) and [LiveContainer's version of it](https://github.com/LiveContainer/SideStore) (AGPL-3.0): Tandem's own updater is built from their code. Tandem's changes to it are in [ci/updater](ci/updater), and faults in it are Tandem's, not theirs.
+- [Slate](https://github.com/Seifonyx/Slate), the keyboard in Tandem's releases. Its word list is made from [Tatoeba](https://tatoeba.org) (CC BY 2.0 FR), [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by Hermit Dave (CC BY-SA 4.0, and so is the list) and [SCOWL](http://wordlist.aspell.net), copyright 2000-2018 by Kevin Atkinson ([its notice](https://github.com/Seifonyx/Slate/blob/main/data/SCOWL-Copyright.txt))
