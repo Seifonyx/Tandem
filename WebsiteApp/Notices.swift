@@ -10,7 +10,8 @@ final class Notice: UIVisualEffectView {
     private let label = UILabel()
     private let button = UIButton(type: .system)
     private var action: () -> Void = {}
-    private var isStaying = false
+    private(set) var isStaying = false
+    private var isAboutPage = true
     private var isGoing = false
     private var hiding: DispatchWorkItem?
     /// The tests ask for longer: a busy Mac can need more than this to reach the button.
@@ -48,7 +49,9 @@ final class Notice: UIVisualEffectView {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func show(_ text: String, button title: String, stays: Bool, action: @escaping () -> Void) {
+    /// - isAboutPage: it goes when the page is at home again. A download has nothing to do with that.
+    func show(_ text: String, button title: String, stays: Bool, isAboutPage: Bool = true, action: @escaping () -> Void) {
+        self.isAboutPage = isAboutPage
         hiding?.cancel()
         label.text = text
         button.setTitle(title, for: .normal)
@@ -62,7 +65,7 @@ final class Notice: UIVisualEffectView {
     }
 
     func endStaying() {
-        if isStaying { hide() }
+        if isStaying, isAboutPage { hide() }
     }
 
     private func hide() {

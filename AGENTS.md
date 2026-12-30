@@ -49,6 +49,9 @@ apps open at once, each full screen, with switching the apps never notice; and a
   second while it is seen, and leaves the answer in `.tandem-state`. Not known means shown.
 - `PiPManager` takes over the sound only when picture in picture starts. Doing it in `init` could pause an app's music on a
   switch (likely cause, read from the code; not proven on the phone yet).
+- Battery (4.1): an app ticked in Settings, Battery (`TDRestingApps`) rests 30 seconds after it was hidden: `setResting` sets its scene's
+  `foreground` to NO, `wake` sets it back before it is seen again. Never while it plays (`StageRest`): a website can't say that, so it rests only
+  when nothing makes a sound. Its icon and name lie over it meanwhile. The log says `rests` and `is back after 60 s of rest, it worked 0.2 s meanwhile`.
 - Picture in picture is the whole app, scaled down (LiveContainer's `PiPManager`). The app is out of the switcher meanwhile.
 
 ## Updates of the apps inside (LiveContainerSwiftUI/Updates)
@@ -72,6 +75,14 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - `localizeWithFormat` passes several values as one: use `String(format:)` for texts with more than one.
 - LiveContainer dropped the ZSign signer after 3.8.0. Vesper signs its own updates with it, so in Tandem its one-tap
   restart after an update goes back to the list instead, where opening it signs it.
+
+## Backup (LiveContainerSwiftUI/Backup)
+- `BackupFormat.swift`: the file (a head, then pieces of 1 MB, each packed and locked). `BackupFiles.swift`: which files, and the exchange.
+  Both Foundation only, tried in ci/tests. `BackupLock.swift`: PBKDF2 and AES-GCM. `BackupSignIns.swift`: the apps' keychain entries.
+- Never in it: `Documents/SideStore` (the sign-in at Apple, the key to the phone's installer) and Tandem's certificate. The password is nowhere.
+- Open apps are closed first (`StageManager.closeAll`), and none opens while `BackupManager.isBusy`. A new backup is read once from end to end.
+- Restoring unpacks everything into `Documents/.tandem-restore` first and then exchanges app by app; `BackupManager.cleanUp` at every start takes
+  a half finished exchange back. What isn't in the backup stays. If the kind of file changes, `BackupHead.version` counts up.
 
 ## Websites as apps (LiveContainerSwiftUI/Websites, WebsiteApp)
 - `WebsiteApp` is a small app with one WKWebView. `ci/ci.sh` builds it with swiftc into `Website.zip` inside Tandem: zipped, so
@@ -99,6 +110,8 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - In full screen WebKit keeps a page clear of the home bar and of 8 points more, so 28 points under a video stayed black (the owner's
   screenshot, 29 December 2026). `fullScreenChanged` turns that off, and WebKit puts it back at the end. The log says every 10 seconds
   `full screen video: 240 pictures in 10 s, 0 left out`: how smooth the video itself is.
+- `Downloads.swift` (4.1): a file goes into the app's tmp first and into Files only when the person taps Save. Pulling the page down offers
+  Options: find on the page, `TextSize.swift` (WebKit's `pageZoom`, kept per website), saving a PDF or picture, the extensions.
 - Nothing in it is made for one particular site.
 - `WebExtensions.swift` (Tandem) keeps the ad list and the extensions in `Documents/Tandem/Extensions` and copies what is on for a website
   into its app, `TandemExtensions/` (`set.json` says what). `WebsiteApp/Extensions.swift` reads it. An open
@@ -166,8 +179,7 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - Good output says "whole", "the keyboard can be started" and "= 6 App IDs". Only the new file goes to the owner. The keyboard isn't built here.
 - Public releases have it too, from the first one after 4.0.8 (the owner's decision, 28 December 2026). `ci/publish.sh` puts it in through
   `ci/with-slate.sh` and publishes nothing without it, so a release is made on this PC. README.md credits its word lists.
-- No release with Slate before the owner has said that it types properly on the phone. It had only been in the simulator by then.
-- 4.0.8 and older are offered without it: an update to one of those removes the keyboard. Until the next release the owner updates from this PC.
+- The owner said on 30 December 2026 that Slate works great on the phone. 4.0.12 is the first public release with it; an update to 4.0.8 or older removes it.
 - If the bundle ID or `Payload/LiveContainer.app` ever changes, the keyboard has to be rebuilt to match.
 
 ## The phone's log
@@ -184,6 +196,8 @@ Ask before deleting anything in the phone's container.
 - `ci/updater/build.sh` builds it (Bitrise's workflow `updater`): LiveContainer's SideStore at the commit in `ci/updater/version`, `changes.py` on top, and
   `as_library.py` makes the program loadable. `BUILD` counts up with each one offered. `into_app.py` puts the one `updater.json` names into Tandem.
 - `TandemUpdates.swift` in it: "Refresh All Apps" installs newer versions too, other apps first, Tandem last because iOS closes it for that.
+  SideStore ties itself to its own list (sidestore.io), so up to build 10 a public Tandem was never found. From build 11 on `TandemOffer.swift` reads
+  altstore.json on `main`, and the .ipa is installed like one a person picked. The log says `[TandemUpdates] Tandem 4.0.12 is installed, 4.1.0 is there`.
 - It signs with the certificate Tandem already has: `XPCClient.m` hands it over in memory, `changes.py` uses it when Apple still lists it. Otherwise
   the sign-in offers to cancel that one, and every app signed with it would stop opening.
 - Tandem's shared data is in AltStore's group (`appGroupID` takes the one with an `Apps` folder). SideStore's own code drops that group at a renewal,
@@ -213,8 +227,11 @@ Ask before deleting anything in the phone's container.
   each installation lies in a folder with a new name. Tandem says it above the apps, its widget (if there is one) by a notification. Confirmed on the phone with 4.0.12 on 30 December 2026 (not the widget's part).
 - A green tile tapped while iOS replaces Tandem says `com.apple.extensionKit.errorDomain error 2` (once, 30 December 2026, 9:00 PM, install began 8:59:56). Likely
   because its helper is replaced too; two recorded taps afterwards, one with Tandem closed, worked. Look again if it comes without an update.
+- `TandemTidy` (build 10, built on 30 December 2026, not on the phone yet): each installation of Tandem left its unpacked copy in the container's `tmp`, 690 MB by the evening of 30 December 2026.
 - Installing a newer Tandem without Wi-Fi goes the same way as a renewal: `SendAppOperation` waits for Airplane Mode. The .ipa gets to the phone as a draft release
   (only seen when signed in to GitHub): the chat takes 30 MB at most.
+- `TandemReport.swift` (build 10): writes `TandemUpdater/renewals.json` after each "Refresh All Apps" (when, whether it worked, why not), says so when nobody
+  was looking, and plans a message 30 hours ahead that the next success moves. `RenewalView.swift` shows it above the apps (`Renewal.state`).
 - `ALTAppGroups` in an app's Info.plist is how it finds the storage it shares with its widget (Setpoint). SideStore no longer writes it, build 4 does.
 - `planWarnings`: iOS itself says when Tandem runs out, 2 days and 12 hours before. A renewal doesn't change the profile inside Tandem, so from
   4.0.10 on the day comes from the updater's `TandemUpdater/widget_data.json` in the app group when that one is later.

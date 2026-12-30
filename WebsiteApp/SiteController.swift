@@ -43,6 +43,10 @@ final class SiteController: UIViewController {
     private var isFollowing = false
     private let eyes = Eyes()
     private let extensions = SiteExtensions()
+    private let downloads = Downloads()
+    private var sizeBar: TextSizeBar?
+    /// The page is a file itself, such as a PDF or a picture.
+    private var isFile = false
     private lazy var awake = Awake(web, in: holder)
     private var isAway = false
     private var lastTick = Date()
@@ -91,6 +95,8 @@ final class SiteController: UIViewController {
         let web = WKWebView(frame: .zero, configuration: configuration)
         // only for someone who turned on Web Inspector in the iPhone's settings
         if #available(iOS 16.4, *) { web.isInspectable = true }
+        if #available(iOS 16.0, *) { web.isFindInteractionEnabled = true }
+        web.pageZoom = TextSize.now
         web.allowsBackForwardNavigationGestures = true
         web.navigationDelegate = self
         web.uiDelegate = self
@@ -133,7 +139,7 @@ final class SiteController: UIViewController {
         let refresh = UIRefreshControl()
         refresh.addAction(UIAction { [weak self] _ in
             self?.web.reload()
-            self?.offerExtensions()
+            self?.offerOptions()
         }, for: .valueChanged)
         web.scrollView.refreshControl = refresh
 
@@ -163,6 +169,8 @@ final class SiteController: UIViewController {
         if place != nil { coverUp() }
         if cover == nil { showIcon() }
         extensions.present = { [weak self] in self?.showOver($0) }
+        downloads.present = { [weak self] in self?.showOver($0) }
+        downloads.say = { [weak self] in self?.notice.show($0, button: $1, stays: $2, isAboutPage: false, action: $3) }
         extensions.start(on: web) { [weak self] in self?.open(place) }
         #if targetEnvironment(simulator)
         // Apple's own swipe does nothing here when a test makes it, not even on a plain web view, so the tests get this one
@@ -428,16 +436,30 @@ final class SiteController: UIViewController {
         }
     }
 
-    // MARK: extensions
+    // MARK: options
 
-    /// There are no buttons on a website, so theirs come with pulling the page down.
-    private func offerExtensions() {
-        guard extensions.isBlocking || !extensions.buttons.isEmpty, web.url.map(isHome) == true else { return }
-        notice.show(extensions.buttons.isEmpty ? "Ad blocker is on" : "Extensions", button: "Options", stays: false) { [weak self] in self?.showExtensions() }
+    /// There are no buttons on a website, so these come with pulling the page down.
+    private func offerOptions() {
+        // on another website the way back is there, and a download that is running stays in sight
+        guard web.url.map(isHome) == true, !notice.isStaying else { return }
+        notice.show(!extensions.buttons.isEmpty ? "Extensions and more" : extensions.isBlocking ? "Ad blocker is on" : name, button: "Options", stays: false) { [weak self] in self?.showOptions() }
     }
 
-    private func showExtensions() {
+    private func showOptions() {
         let sheet = UIAlertController(title: nil, message: nil, preferredStyle: .actionSheet)
+        if #available(iOS 16.0, *) {
+            sheet.addAction(UIAlertAction(title: "Find on this page", style: .default) { [weak self] _ in self?.web.findInteraction?.presentFindNavigator(showingReplace: false) })
+        }
+        sheet.addAction(UIAlertAction(title: "Text size", style: .default) { [weak self] _ in self?.showSizes() })
+        if isFile, let url = web.url {
+            sheet.addAction(UIAlertAction(title: "Save this file", style: .default) { [weak self] _ in
+                guard let self else { return }
+                Task { self.downloads.take(await self.web.startDownload(using: URLRequest(url: url))) }
+            })
+        }
+        for file in downloads.ready.suffix(3) {
+            sheet.addAction(UIAlertAction(title: "Save \(file.lastPathComponent)", style: .default) { [weak self] _ in self?.downloads.save(file) })
+        }
         for button in extensions.buttons {
             sheet.addAction(UIAlertAction(title: button.name, style: .default) { _ in button.open() })
         }
@@ -450,6 +472,18 @@ final class SiteController: UIViewController {
         }
         sheet.addAction(UIAlertAction(title: "Cancel", style: .cancel))
         showOver(sheet)
+    }
+
+    private func showSizes() {
+        guard sizeBar?.superview == nil else { return }
+        let bar = TextSizeBar { [weak self] in self?.web.pageZoom = $0 }
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(bar)
+        NSLayoutConstraint.activate([
+            bar.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
+            bar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12),
+        ])
+        sizeBar = bar
     }
 
     private func showOver(_ screen: UIViewController) {
@@ -485,12 +519,6 @@ final class SiteController: UIViewController {
     fileprivate func leave(to url: URL) {
         UIApplication.shared.open(url)
     }
-
-    fileprivate func ask(about url: URL) {
-        notice.show("Download \(url.lastPathComponent)", button: "Open in Safari", stays: false) { [weak self] in
-            self?.leave(to: url)
-        }
-    }
 }
 
 #if targetEnvironment(simulator)
@@ -504,6 +532,8 @@ extension SiteController: UIGestureRecognizerDelegate {
 extension SiteController: WKNavigationDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { return decisionHandler(.allow) }
+        // the page says itself that it is a file to keep, also one it made (blob:)
+        if action.shouldPerformDownload { return decisionHandler(.download) }
         // a new window is decided in createWebViewWith, and what a page has inside it is its own business
         guard let frame = action.targetFrame else { return decisionHandler(.allow) }
         let scheme = url.scheme?.lowercased() ?? ""
@@ -533,10 +563,23 @@ extension SiteController: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping @MainActor (WKNavigationResponsePolicy) -> Void) {
-        guard !response.canShowMIMEType, response.isForMainFrame, let url = response.response.url else { return decisionHandler(.allow) }
-        // a file to download: Safari has a place for those
-        decisionHandler(.cancel)
-        ask(about: url)
+        let isAttached = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased().hasPrefix("attachment") == true
+        // what a frame can't show is nobody's business, unless it was sent as a file: many sites download that way
+        guard isAttached || (response.isForMainFrame && !response.canShowMIMEType) else {
+            if response.isForMainFrame { isFile = SiteRules.isFile(response.response.mimeType) }
+            return decisionHandler(.allow)
+        }
+        decisionHandler(.download)
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { began(download) }
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { began(download) }
+
+    private func began(_ download: WKDownload) {
+        // no page comes of it
+        isFollowing = false
+        arrived()
+        downloads.take(download)
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {

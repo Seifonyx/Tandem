@@ -4,7 +4,7 @@
     python3 ci/altstore.py source <build> <version> <ipa> <old source>  the source with this build in it, printed
 AltStore only installs an app whose source lists every permission it has: those are read from the real .ipa by
 ci/check-ipa.py (permissions.json beside it)."""
-import datetime, json, os, re, sys
+import datetime, hashlib, json, os, re, sys
 
 REPO = "https://github.com/Seifonyx/Tandem"
 RAW = "https://raw.githubusercontent.com/Seifonyx/Tandem/main/"
@@ -34,7 +34,7 @@ def source(build, version, ipa, old):
         "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "localizedDescription": re.sub(r"(?m)^- ", "• ", notes(version)) + "\n\nBuild " + build,
         "downloadURL": REPO + "/releases/download/v" + version + "/Tandem.ipa",
-        "size": os.path.getsize(ipa), "minOSVersion": "15.0",
+        "size": os.path.getsize(ipa), "sha256": hashlib.sha256(open(ipa, "rb").read()).hexdigest(), "minOSVersion": "15.0",
     }
     permissions = json.load(open(os.path.join(os.path.dirname(ipa), "permissions.json"), encoding="utf-8"))
     return {

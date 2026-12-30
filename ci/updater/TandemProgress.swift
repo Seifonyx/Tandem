@@ -219,3 +219,36 @@ final class TandemPanel
         self.box.removeFromSuperview()
     }
 }
+
+/// iOS closes Tandem while it is replaced, so the unpacked copy of that installation stays: 125 MB each time, 690 MB after one day
+/// (seen on the phone, 30 December 2026). Taken away at the next start.
+enum TandemTidy
+{
+    /// Where a newer Tandem is loaded to (TandemUpdates).
+    static let download = "TandemUpdate"
+
+    static func start()
+    {
+        DispatchQueue.global(qos: .utility).async
+        {
+            let files = FileManager.default, keys: Set<URLResourceKey> = [.contentModificationDateKey, .isDirectoryKey]
+            // one that is still being installed is younger
+            let old = { (url: URL) in ((try? url.resourceValues(forKeys: keys))?.contentModificationDate).map { $0.timeIntervalSinceNow < -3600 } ?? false }
+            var gone = 0
+            for folder in (try? files.contentsOfDirectory(at: files.temporaryDirectory, includingPropertiesForKeys: Array(keys))) ?? []
+            {
+                let inside = (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys))) ?? []
+                if !inside.isEmpty, old(folder), inside.allSatisfy({ ["App.app", "App.ipa"].contains($0.lastPathComponent) || folder.lastPathComponent == self.download })
+                {
+                    if (try? files.removeItem(at: folder)) != nil { gone += 1 }
+                }
+                else if folder.lastPathComponent == "com.SideStore.SideStore-Inbox"
+                {
+                    // iOS's copies of the .ipa files that were picked
+                    for file in inside where file.pathExtension == "ipa" && old(file) { if (try? files.removeItem(at: file)) != nil { gone += 1 } }
+                }
+            }
+            debugLog("[Tandem] tidy: \(gone) leftovers of earlier installations taken away")
+        }
+    }
+}

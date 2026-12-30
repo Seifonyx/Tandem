@@ -35,6 +35,23 @@ enum SiteRules {
         return site(of: one) == site(of: other)
     }
 
+    /// The name a download gets on the phone. A website can suggest anything, also one that leads somewhere else.
+    static func fileName(_ suggested: String) -> String {
+        let name = String(suggested.map { "/\\:\0".contains($0) || $0.isNewline ? "-" : $0 }).trimmingCharacters(in: .whitespaces)
+        // a hidden file would be gone for the person, and too long a name can't be written
+        let seen = String(name.drop { $0 == "." })
+        guard !seen.isEmpty else { return "Download" }
+        guard seen.utf8.count > 200 else { return seen }
+        let ending = (seen as NSString).pathExtension
+        return String(seen.prefix(60)) + (ending.isEmpty || ending.utf8.count > 10 ? "" : "." + ending)
+    }
+
+    /// Something to save, and not a page.
+    static func isFile(_ type: String?) -> Bool {
+        guard let type = type?.lowercased() else { return false }
+        return type == "application/pdf" || ["image/", "audio/", "video/"].contains { type.hasPrefix($0) }
+    }
+
     /// The same website always gets the same ID, so adding it again replaces it and keeps what it had saved.
     static let bundlePrefix = "io.github.seifonyx.tandem.site."
 

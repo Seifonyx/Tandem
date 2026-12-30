@@ -15,6 +15,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/xattr.h>
+#include <time.h>
 #include <unistd.h>
 #include "utils.h"
 #include "./libproc.h"
@@ -102,6 +103,7 @@ void TDSuspendGuardStart(void) {
         if(state) {
             state->alive = NSDate.date.timeIntervalSince1970;
             state->playing = isPlaying();
+            state->work = clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID) / 1e9;
         }
     } });
     dispatch_resume(guardTimer);

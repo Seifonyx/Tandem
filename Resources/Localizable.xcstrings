@@ -67,6 +67,534 @@
         }
       }
     },
+    "td.battery.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Battery"
+          }
+        }
+      }
+    },
+    "td.battery.header" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rests while you use another app"
+          }
+        }
+      }
+    },
+    "td.battery.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every open app goes on working while you are in another one. That costs battery. An app that is on here stops 30 seconds after you leave it and goes on when you come back, like apps outside Tandem.\n\nMusic and videos always go on playing. Leave it off for an app that has to finish something by itself, such as a download, or that you use for calls."
+          }
+        }
+      }
+    },
+    "td.renewal.good %@ %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renewed %@. Opens until %@."
+          }
+        }
+      }
+    },
+    "td.renewal.soon %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tandem opens until %@. It should be renewed soon."
+          }
+        }
+      }
+    },
+    "td.renewal.failed %@ %@ %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not renewed %@: %@ Tandem opens until %@."
+          }
+        }
+      }
+    },
+    "td.renewal.open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renew"
+          }
+        }
+      }
+    },
+    "td.backup.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup"
+          }
+        }
+      }
+    },
+    "td.backup.make" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back up now"
+          }
+        }
+      }
+    },
+    "td.backup.never" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No backup yet"
+          }
+        }
+      }
+    },
+    "td.backup.last %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last backup: %@"
+          }
+        }
+      }
+    },
+    "td.backup.make.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your apps, what is in them, their sign-ins and Tandem’s settings, in one locked file. Open apps are closed for it. What apps only keep for speed (caches) and your Apple account stay out."
+          }
+        }
+      }
+    },
+    "td.backup.remind" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remind me every two weeks"
+          }
+        }
+      }
+    },
+    "td.backup.remind.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time for a new backup of Tandem"
+          }
+        }
+      }
+    },
+    "td.backup.remind.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last one is two weeks old. Settings, Backup, Back up now."
+          }
+        }
+      }
+    },
+    "td.backup.restore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore a backup"
+          }
+        }
+      }
+    },
+    "td.backup.restore.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You see what is in it before anything changes."
+          }
+        }
+      }
+    },
+    "td.backup.stay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Tandem open."
+          }
+        }
+      }
+    },
+    "td.backup.making" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Making the backup"
+          }
+        }
+      }
+    },
+    "td.backup.opening" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opening the backup"
+          }
+        }
+      }
+    },
+    "td.backup.restoring" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restoring"
+          }
+        }
+      }
+    },
+    "td.backup.made %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The backup is ready: %@"
+          }
+        }
+      }
+    },
+    "td.backup.save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save to Files"
+          }
+        }
+      }
+    },
+    "td.backup.throwAway" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Throw it away"
+          }
+        }
+      }
+    },
+    "td.backup.save.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a place outside Tandem, best iCloud Drive or a computer: what is in Tandem’s own folder goes when Tandem is deleted."
+          }
+        }
+      }
+    },
+    "td.backup.from %@ %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From %@, %@"
+          }
+        }
+      }
+    },
+    "td.backup.apps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps in it"
+          }
+        }
+      }
+    },
+    "td.backup.restore.now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore now"
+          }
+        }
+      }
+    },
+    "td.backup.restore.warning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These apps go back to how they were in the backup. What you did in them since then is lost. Apps that aren’t in it stay as they are."
+          }
+        }
+      }
+    },
+    "td.backup.restored" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything is back"
+          }
+        }
+      }
+    },
+    "td.backup.restored.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tandem has to start once more to show it. The first time each app opens can take a little longer."
+          }
+        }
+      }
+    },
+    "td.backup.restored.some" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tandem has to start once more to show it. Some sign-ins couldn’t be brought back, so an app may ask you to sign in again."
+          }
+        }
+      }
+    },
+    "td.backup.startAnew" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Tandem again"
+          }
+        }
+      }
+    },
+    "td.backup.password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Password"
+          }
+        }
+      }
+    },
+    "td.backup.password.again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The same password again"
+          }
+        }
+      }
+    },
+    "td.backup.password.differ" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The two are not the same."
+          }
+        }
+      }
+    },
+    "td.backup.password.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At least 8 characters. Your sign-ins are in the backup, so it is locked. Keep this password somewhere safe: nobody can open the backup without it, and Tandem doesn’t keep it."
+          }
+        }
+      }
+    },
+    "td.backup.password.ask" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The one you chose when this backup was made."
+          }
+        }
+      }
+    },
+    "td.backup.failed.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your apps are as they were."
+          }
+        }
+      }
+    },
+    "td.backup.wrongPassword" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That isn’t the password of this backup."
+          }
+        }
+      }
+    },
+    "td.backup.notOne" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file isn’t a backup of Tandem."
+          }
+        }
+      }
+    },
+    "td.backup.newer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This backup was made by a newer Tandem. Update Tandem first."
+          }
+        }
+      }
+    },
+    "td.backup.broken" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This backup is damaged. Try another one."
+          }
+        }
+      }
+    },
+    "td.backup.changed %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ changed while it was being copied. Please try again."
+          }
+        }
+      }
+    },
+    "td.backup.noRoom %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There isn’t enough free space. It needs %@."
+          }
+        }
+      }
+    },
+    "td.backup.updating" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An app is being updated. Try again in a moment."
+          }
+        }
+      }
+    },
+    "td.backup.closeFirst" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An app is still open. Close it, then try again."
+          }
+        }
+      }
+    },
+    "td.backup.busy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A backup is being made or restored. Please wait until it is done."
+          }
+        }
+      }
+    },
     "td.updates.badFile" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -427,6 +427,178 @@ check("a new folder: it was updated, however late one looks", ended("NEW", after
 check("the old folder: still at it, then it didn't work, then nobody asks", ended("OLD", after: 60) == .running && ended("OLD", after: 200) == .failed("4.0.12") && ended("OLD", after: 9e6) == nil)
 check("what the updater writes is read", (try? JSONDecoder().decode(OwnInstall.self, from: Data(#"{"version":"4.0.12","place":"OLD","at":1000}"#.utf8))) == began)
 
+// an app that rests while nobody sees it
+func rests(_ hidden: Double = 60, playing: Bool? = false, says: Bool = true, sound: Bool = false, known: Bool = false) -> Bool {
+    StageRest.begins(hiddenFor: hidden, patience: StageRest.patience, isPlaying: playing, says: says, isSound: sound, isSoundKnown: known)
+}
+check("an app rests after a while, not at once", rests() && !rests(10))
+check("what plays never rests, nor one that hasn't said", !rests(playing: true) && !rests(playing: nil))
+check("a sound nobody claims keeps all of them going", !rests(sound: true) && rests(sound: true, known: true))
+check("a website can't say whether it plays, so it only rests in silence", !rests(says: false, sound: true, known: true) && rests(says: false))
+
+// the line about renewals
+let nowIs = Date(timeIntervalSince1970: 1_798_000_000)
+func profile(made: Double, ends: Double) -> Data {
+    Data([0x30]) + (try! PropertyListSerialization.data(fromPropertyList: ["CreationDate": nowIs.addingTimeInterval(made * 3600), "ExpirationDate": nowIs.addingTimeInterval(ends * 3600)], format: .xml, options: 0))
+}
+func renewals(made: Double, ends: Double) -> Data {
+    Data(#"{"allApps":[{"bundleIdentifier":"com.kdt.livecontainer","refreshedDate":\#(nowIs.timeIntervalSinceReferenceDate + made * 3600),"expirationDate":\#(nowIs.timeIntervalSinceReferenceDate + ends * 3600)}]}"#.utf8)
+}
+func report(_ hours: Double, done: Bool, _ reason: String = "no Wi-Fi") -> Data {
+    Data(#"{"tried":\#(nowIs.timeIntervalSince1970 + hours * 3600),"isDone":\#(done),"reason":"\#(reason)","done":1}"#.utf8)
+}
+func hours(_ hours: Double) -> Date { nowIs.addingTimeInterval(hours * 3600) }
+check("installed and never renewed: from the profile", Renewal.state(profile: profile(made: -5, ends: 163), renewals: nil, report: nil, now: nowIs) == .good(last: hours(-5), until: hours(163)))
+check("renewed on the phone: the later one counts", Renewal.state(profile: profile(made: -50, ends: 118), renewals: renewals(made: -3, ends: 165), report: report(-3, done: true), now: nowIs) == .good(last: hours(-3), until: hours(165)))
+check("a renewal that failed since is told with its reason", Renewal.state(profile: profile(made: -50, ends: 118), renewals: renewals(made: -26, ends: 142), report: report(-2, done: false), now: nowIs) == .failed(at: hours(-2), why: "no Wi-Fi", until: hours(142)))
+check("one that failed before the last good one isn't", Renewal.state(profile: nil, renewals: renewals(made: -1, ends: 167), report: report(-2, done: false), now: nowIs)?.isGood == true)
+check("another app that failed in the same go says nothing about Tandem", Renewal.state(profile: nil, renewals: renewals(made: -2, ends: 166), report: report(-1.95, done: false), now: nowIs)?.isGood == true)
+check("two days left are said, nothing known isn't", Renewal.state(profile: profile(made: -140, ends: 28), renewals: nil, report: nil, now: nowIs) == .soon(until: hours(28)) && Renewal.state(profile: nil, renewals: Data("{}".utf8), report: nil, now: nowIs) == nil)
+
+// the updater finds a newer Tandem in Tandem's own list
+func offer(_ versions: [(String, String)], installed: String = "4.0.12", app: String = "com.kdt.livecontainer") -> TandemOffer? {
+    let all = versions.map { #"{"version":"\#($0.0)","downloadURL":"\#($0.1)","size":5,"sha256":"AB"}"# }.joined(separator: ",")
+    return TandemOffer(list: Data(#"{"name":"Tandem","apps":[{"bundleIdentifier":"\#(app)","versions":[\#(all)]}]}"#.utf8), installed: installed)
+}
+let ours = "https://github.com/Seifonyx/Tandem/releases/download/v4.1.0/Tandem.ipa"
+check("a newer Tandem is found", offer([("4.1.0", ours), ("4.0.12", ours)]) == offer([("4.0.12", ours), ("4.1.0", ours)]) && offer([("4.1.0", ours)])?.version == "4.1.0" && offer([("4.1.0", ours)])?.sha256 == "ab")
+check("the same or an older one isn't offered", offer([("4.1.0", ours)], installed: "4.1.0") == nil && offer([("4.1.0", ours)], installed: "4.1") == nil && offer([("4.0.8", ours)]) == nil)
+check("4.10 is newer than 4.9", TandemOffer.isNewer("4.10.0", than: "4.9.3") && !TandemOffer.isNewer("4.9.3", than: "4.10.0") && !TandemOffer.isNewer("new", than: "4.0"))
+check("only Tandem's own releases", offer([("4.1.0", "https://example.com/Tandem.ipa")]) == nil && offer([("4.1.0", "https://github.com/Seifonyx/Tandem/releases/download/../../x")]) == nil && offer([("4.1.0", ours)], app: "other") == nil)
+check("a broken list offers nothing", TandemOffer(list: Data("<html>".utf8), installed: "4.0.12") == nil)
+
+// downloads and the size of the text on websites
+check("a download can't lead outside its folder", SiteRules.fileName("../../a.txt") == "-..-a.txt" && SiteRules.fileName("..") == "Download" && SiteRules.fileName("") == "Download" && SiteRules.fileName("Bill 12.pdf") == "Bill 12.pdf")
+check("a very long name is cut and keeps its ending", SiteRules.fileName(String(repeating: "a", count: 400) + ".pdf") == String(repeating: "a", count: 60) + ".pdf")
+check("a PDF or picture is a file, a page isn't", SiteRules.isFile("application/pdf") && SiteRules.isFile("image/png") && !SiteRules.isFile("text/html") && !SiteRules.isFile(nil))
+
+// a backup: one locked file, there and back
+let playground = FileManager.default.temporaryDirectory.appendingPathComponent("tandem-backup-check-\(UUID().uuidString)")
+defer { try? FileManager.default.removeItem(at: playground) }
+func write(_ path: String, _ text: String) {
+    let place = playground.appendingPathComponent(path)
+    try? FileManager.default.createDirectory(at: place.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try? Data(text.utf8).write(to: place)
+}
+func read(_ path: String) -> String? { (try? Data(contentsOf: playground.appendingPathComponent(path))).map { String(decoding: $0, as: UTF8.self) } }
+func isAt(_ path: String) -> Bool { FileManager.default.fileExists(atPath: playground.appendingPathComponent(path).path) }
+let phone = BackupPlaces(home: playground.appendingPathComponent("home"), group: playground.appendingPathComponent("group"))
+let song = String(repeating: "la la la ", count: 400_000)
+write("home/Applications/Vesper.app/Info.plist", "vesper 1")
+write("home/Applications/Vesper.app.tandem-old/Info.plist", "older")
+write("home/Data/Application/C1/Documents/song.mp3", song)
+write("home/Data/Application/C1/Library/Caches/thrown.bin", "cache")
+write("home/Data/Application/C1/tmp/thrown.bin", "tmp")
+write("home/Data/Application/C1/.tandem-state", "now")
+write("home/Data/AppGroup/G1/shared.db", "shared")
+write("home/Tandem/tandem.log", "log")
+write("home/Tandem/Extensions/a.json", "{}")
+write("home/SideStore/Documents/secret", "never")
+write("group/Tweaks/one.dylib", "tweak")
+try! FileManager.default.createSymbolicLink(atPath: playground.appendingPathComponent("home/Data/Application/C1/Documents/link").path, withDestinationPath: phone.home.path + "/Data/AppGroup")
+let listed = try! BackupFiles.list(phone), names = Set(listed.map(\.path))
+check("a backup has the apps, their data, the shared storage and the tweaks", ["home/Applications/Vesper.app/Info.plist", "home/Data/Application/C1/Documents/song.mp3", "home/Data/AppGroup/G1/shared.db", "home/Tandem/Extensions/a.json", "group/Tweaks/one.dylib"].allSatisfy(names.contains))
+check("and never the updater's sign-in, caches or what is left of an update", !names.contains { $0.contains("SideStore") || $0.contains("thrown") || $0.contains("tandem-old") || $0.contains("tandem-state") || $0.contains("tandem.log") }
+    && names.contains("home/Data/Application/C1/Library/Caches"))
+check("a link into Tandem's own storage fits another phone", listed.first { $0.kind == .link }?.target == "@home/Data/AppGroup"
+    && BackupRules.unpacked("@home/Data", ["home": "/var/NEW"]) == "/var/NEW/Data" && BackupRules.packed("/private/var/OLD/x", ["home": "/var/OLD"]) == "@home/x" && BackupRules.packed("../x", ["home": "/var/OLD"]) == "../x")
+check("nothing can lead outside", !BackupRules.isSafe("home/Applications/../../x") && !BackupRules.isSafe("home/SideStore/x") && !BackupRules.isSafe("/etc/x") && !BackupRules.isSafe("home/Tweaks/") && BackupRules.isSafe("home/Tweaks/a b.dylib"))
+
+func seal(_ password: String, _ head: BackupHead) -> BackupSeal { try! BackupLock.seal(password, head) }
+let lockHead = BackupHead(rounds: 1000, salt: Data(repeating: 7, count: 16)), backup = playground.appendingPathComponent("a.tandembackup")
+let aboutIt = BackupAbout(made: Date(timeIntervalSince1970: 1_798_000_000), tandem: "4.1.0", apps: [.init(name: "Vesper", version: "1")], files: listed.count, bytes: 5)
+do {
+    FileManager.default.createFile(atPath: backup.path, contents: nil)
+    let file = try FileHandle(forWritingTo: backup), writer = try BackupWriter(file, head: lockHead, seal: seal("correct horse", lockHead))
+    try writer.add(.about, JSONEncoder().encode(aboutIt))
+    try writer.add(.secrets, Data("sign-ins".utf8))
+    try BackupFiles.save(listed, phone, to: writer) { _ in }
+    try writer.finish()
+    try file.close()
+} catch { check("a backup is written: \(error)", false) }
+let whole = (try? Data(contentsOf: backup)) ?? Data()
+check("it is smaller than what is in it, and nothing in it can be read", whole.count > 100 && whole.count < song.count / 2 && whole.range(of: Data("Vesper".utf8)) == nil && whole.range(of: Data("sign-ins".utf8)) == nil)
+@discardableResult func restore(_ data: Data, _ password: String = "correct horse", into folder: String = "work/new") throws -> (BackupAbout, String, Int) {
+    let copy = playground.appendingPathComponent("copy")
+    try data.write(to: copy)
+    let file = try FileHandle(forReadingFrom: copy)
+    defer { try? file.close() }
+    let head = try BackupReader.head(of: file), reader = BackupReader(file, head: head, seal: seal(password, head))
+    let first = try reader.next()
+    let about = try JSONDecoder().decode(BackupAbout.self, from: reader.take(Int(first.size)))
+    let second = try reader.next()
+    let secrets = String(decoding: try reader.take(Int(second.size)), as: UTF8.self)
+    return (about, secrets, try BackupFiles.unpack(reader, into: playground.appendingPathComponent(folder), phone) { _ in })
+}
+func fault(_ data: Data, _ password: String = "correct horse") -> BackupProblem? {
+    defer { try? FileManager.default.removeItem(at: playground.appendingPathComponent("broken")) }
+    do { try restore(data, password, into: "broken"); return nil } catch { return error as? BackupProblem ?? .notABackup }
+}
+check("a wrong password opens nothing", fault(whole, "correct horsf") == .wrongPassword)
+check("another file isn't a backup, a newer kind is said to be one", fault(Data(repeating: 1, count: 100)) == .notABackup && fault(Data()) == .notABackup && fault(BackupHead.magic + [9] + Data(count: 40)) == .newer)
+check("one that is cut short or longer is noticed", fault(whole.dropLast(1)) == .broken && fault(whole.prefix(whole.count / 2)) == .broken && fault(whole + [0]) == .broken)
+var bent = whole
+bent[bent.count - 30] ^= 1
+check("one changed bit is noticed", fault(bent) == .broken)
+
+// back onto a phone where things went on
+write("home/Applications/Vesper.app/Info.plist", "vesper 2")
+write("home/Applications/New.app/Info.plist", "new")
+write("home/Data/Application/C1/Documents/song.mp3", "gone")
+write("home/Data/Application/C1/Documents/later.txt", "later")
+let swap = BackupSwap(folder: playground.appendingPathComponent("work"), places: phone)
+if let back = try? restore(whole) {
+    check("what it is, the sign-ins and every file come back", back.0 == aboutIt && back.1 == "sign-ins" && back.2 == listed.count && read("work/new/home/Data/Application/C1/Documents/song.mp3") == song)
+} else { check("a backup is read again", false) }
+check("until then nothing was touched", read("home/Applications/Vesper.app/Info.plist") == "vesper 2")
+// iOS ends Tandem in the middle: the app is exchanged, its data only set aside
+let mover = FileManager.default
+func at(_ path: String) -> URL { playground.appendingPathComponent(path) }
+try? mover.createDirectory(at: at("half"), withIntermediateDirectories: true)
+try? mover.copyItem(at: at("work/new"), to: at("half/new"))
+write("half/swap.json", #"[{"path":"home/Applications/Vesper.app"},{"path":"home/Data/Application/C1"},{"path":"group/Tweaks/one.dylib"}]"#)
+for path in ["home/Applications", "home/Data/Application"] { try? mover.createDirectory(at: at("half/old/" + path), withIntermediateDirectories: true) }
+try? mover.moveItem(at: at("home/Applications/Vesper.app"), to: at("half/old/home/Applications/Vesper.app"))
+try? mover.moveItem(at: at("half/new/home/Applications/Vesper.app"), to: at("home/Applications/Vesper.app"))
+try? mover.moveItem(at: at("home/Data/Application/C1"), to: at("half/old/home/Data/Application/C1"))
+check("cut off in the middle, everything is as it was before", BackupSwap(folder: at("half"), places: phone).recover() && read("home/Applications/Vesper.app/Info.plist") == "vesper 2"
+    && read("home/Data/Application/C1/Documents/later.txt") == "later" && read("group/Tweaks/one.dylib") == "tweak" && !isAt("half"))
+// ended once more while it was being taken back: the app is back already, its data isn't
+write("half2/swap.json", #"[{"path":"home/Applications/Vesper.app"},{"path":"home/Data/Application/C1"}]"#)
+write("half2/new/home/Applications/Vesper.app/Info.plist", "vesper 1")
+write("half2/new/home/Data/Application/C1/Documents/song.mp3", "x")
+try? mover.createDirectory(at: at("half2/old/home/Data/Application"), withIntermediateDirectories: true)
+try? mover.moveItem(at: at("home/Data/Application/C1"), to: at("half2/old/home/Data/Application/C1"))
+check("cut off while taking it back, nothing is lost", BackupSwap(folder: at("half2"), places: phone).recover() && read("home/Applications/Vesper.app/Info.plist") == "vesper 2"
+    && read("home/Data/Application/C1/Documents/later.txt") == "later" && !isAt("half2"))
+// the place is taken, so what was set aside can't go back
+write("half3/swap.json", #"[{"path":"home/Applications/New.app"}]"#)
+write("half3/new/home/Applications/New.app/Info.plist", "x")
+write("half3/old/home/Applications/New.app/Info.plist", "only copy")
+check("what can't go back is kept", !BackupSwap(folder: at("half3"), places: phone).recover() && read("half3/old/home/Applications/New.app/Info.plist") == "only copy" && isAt("half3/swap.json"))
+let exchanged = try? swap.run()
+check("then it is exchanged, and what isn't in the backup stays", exchanged == 5 && read("home/Applications/Vesper.app/Info.plist") == "vesper 1" && read("home/Data/Application/C1/Documents/song.mp3") == song
+    && !isAt("home/Data/Application/C1/Documents/later.txt") && read("home/Applications/New.app/Info.plist") == "new" && read("home/SideStore/Documents/secret") == "never" && read("home/Tandem/tandem.log") == "log")
+check("a finished one isn't taken back", !swap.recover() && !isAt("work") && read("home/Applications/Vesper.app/Info.plist") == "vesper 1")
+// one of them can't be moved: what was already exchanged goes back
+write("work2/new/home/Applications/New.app/Info.plist", "newer")
+write("work2/new/group/Tweaks/two.dylib", "x")
+check("one storage missing: nothing changes", (try? BackupSwap(folder: at("work2"), places: BackupPlaces(home: phone.home, group: nil)).run()) == nil && read("home/Applications/New.app/Info.plist") == "new")
+do {
+    // a link in a backup, and a file that wants to go through it
+    let evil = at("evil.tandembackup")
+    mover.createFile(atPath: evil.path, contents: nil)
+    let file = try FileHandle(forWritingTo: evil), writer = try BackupWriter(file, head: lockHead, seal: seal("correct horse", lockHead))
+    try writer.add(.about, JSONEncoder().encode(aboutIt))
+    try writer.add(.secrets, Data())
+    try writer.begin(BackupEntry(kind: .link, path: "home/Tweaks/way", target: playground.path))
+    try writer.begin(BackupEntry(kind: .file, path: "home/Tweaks/way/out.txt", size: 1))
+    try writer.put(Data([1]))
+    try writer.finish()
+    try file.close()
+    check("nothing is written through a link", fault(try Data(contentsOf: evil)) == .unsafe("home/Tweaks/way/out.txt") && !isAt("out.txt"))
+} catch { check("the backup with a link: \(error)", false) }
+
 print("rules checks: \(checks - wrong.count) of \(checks) right -- \(wrong.isEmpty ? "PASS" : "FAIL")")
 wrong.forEach { print("  wrong: \($0)") }
 exit(wrong.isEmpty ? 0 : 1)

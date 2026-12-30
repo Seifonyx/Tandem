@@ -214,6 +214,8 @@ struct LCSettingsView: View {
                 Section {
                     NavigationLink("td.home.title".loc) { HomeScreenView() }
                     NavigationLink("td.ext.title".loc) { WebExtensionsView() }
+                    if #available(iOS 16.0, *) { NavigationLink("td.battery.title".loc) { BatteryView() } }
+                    NavigationLink("td.backup.title".loc) { BackupView() }
                 }
                 
                 Section{

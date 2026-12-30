@@ -2,6 +2,12 @@
 
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
+## 4.1.0
+- Backup: your apps, what is in them, their sign-ins and Tandem's settings in one file that only your password opens. Settings, Backup. Restoring shows what is in it first, and changes everything or nothing.
+- Above your apps you see when Tandem was last renewed and until when it opens, or why a renewal didn't work. If the daily one doesn't run, you get a message.
+- Battery: choose apps that rest while you use another one. What plays goes on playing.
+- Websites: files can be downloaded and saved to Files. Pull the page down and tap Options to find a word on it or change the size of its text, which each website remembers.
+
 ## 4.0.12
 - An update of Tandem or of another app shows how far it is, step by step.
 - Tandem says when it was updated, or that the update didn't work, with a notification and above your apps.

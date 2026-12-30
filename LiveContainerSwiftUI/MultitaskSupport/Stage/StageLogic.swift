@@ -158,6 +158,22 @@ enum StageStart {
     }
 }
 
+/// An app the person lets rest while another one is on screen: iOS then treats it like any app that was left, and it stops working.
+enum StageRest {
+    /// The apps that may, by the names of their folders.
+    static let key = "TDRestingApps"
+    /// Going back and forth between two apps never puts one to rest.
+    static let patience: TimeInterval = 30
+
+    /// What makes a sound goes on, always. When it can't be told who does, nobody rests.
+    /// - isPlaying: what the app says itself. Nil while it hasn't said anything.
+    /// - says: whether it would say so. A website doesn't.
+    static func begins(hiddenFor: TimeInterval, patience: TimeInterval, isPlaying: Bool?, says: Bool, isSound: Bool, isSoundKnown: Bool) -> Bool {
+        guard hiddenFor >= patience, isPlaying == false else { return false }
+        return !isSound || (says && isSoundKnown)
+    }
+}
+
 /// The pull from the handle. Distances and speeds are positive away from the handle's edge, into the screen.
 enum StagePull {
     /// Whether letting go here switches. A quick flick is enough; pulling back towards the edge always cancels.

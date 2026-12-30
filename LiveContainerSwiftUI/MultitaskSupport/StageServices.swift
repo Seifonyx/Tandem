@@ -118,6 +118,26 @@ extension AppSceneViewController {
         return state.page.pointee.ready != 0
     }
 
+    /// Whether it says that it is playing something. Nil while it hasn't said anything yet.
+    @MainActor var isPlaying: Bool? {
+        guard let state = sharedState, state.isWritten, state.page.pointee.alive > 0 else { return nil }
+        return state.page.pointee.playing != 0
+    }
+
+    /// A website plays in a process of iOS's own, so nobody here knows whether it does.
+    @MainActor var saysWhenItPlays: Bool {
+        guard let app: String = bundleId else { return false }
+        return ![LCPath.bundlePath, LCPath.lcGroupBundlePath].contains {
+            NSDictionary(contentsOf: $0.appendingPathComponent(app).appendingPathComponent("Info.plist"))?["TDWebsiteAddress"] != nil
+        }
+    }
+
+    /// Seconds of processor time since it was opened.
+    @MainActor var workSoFar: Double? {
+        guard let state = sharedState, state.isWritten else { return nil }
+        return state.page.pointee.work
+    }
+
     /// For the log: whether a tap on what it plays, outside Tandem, opens Tandem (TDNowPlaying.m).
     @MainActor var playerNote: String {
         guard let state = sharedState, state.isWritten, state.page.pointee.player != 0 else { return "" }

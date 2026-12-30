@@ -11,6 +11,7 @@ EXECUTOR = "SideStore/Core/Operations/PipelineExecutor.swift"
 PEERS = "Dependencies/minimuxer/Sources/Services/DeviceConnectionManager.swift"
 
 CHANGES = [
+    (INTENT, "import AppIntents\n", "import AppIntents\nimport CryptoKit\n"),
     # A sign-in that Apple refuses is tried 6 times at most, not 40: more could get the person's Apple account locked.
     ("Dependencies/SideSign/Sources/Anisette/SignInFailover.swift",
      "public static let identitiesPerServer = 20", "public static let identitiesPerServer = 3"),
@@ -219,6 +220,7 @@ private struct AppleIDStep: View {
 
     func migrateDatabaseFiles() async {
         putAltStoreDatabaseBack()
+        TandemTidy.start()
         let fileManager = FileManager.default
 """),
     # Each part inside Tandem (the keyboard, the widget, the one that runs apps beside each other) has a profile of its own. SideStore looked for
@@ -446,6 +448,18 @@ final class SharedPipelineContext"""),
             catch { throw IntentError(error) }
         }
 """),
+    # How a renewal ended is written down (TandemReport.swift).
+    (INTENT, """    func refreshAllApps() async throws
+    {
+""", """    func refreshAllApps() async throws
+    {
+        do { try await self.refreshThem() } catch { await TandemReport.write(error); throw error }
+        await TandemReport.write(nil)
+    }
+
+    func refreshThem() async throws
+    {
+"""),
     # How far an app is that is being installed (TandemProgress.swift). A renewal has no such step.
     (EXECUTOR, "import CoreData\nimport SideSign\n", "import CoreData\nimport SideSign\nimport UserNotifications\n"),
     (EXECUTOR, """        for pipelineStep in pipelineSteps {
@@ -473,6 +487,6 @@ path = root / ERRORS
 text, words = path.read_text(encoding="utf-8"), "Please make sure LocalDevVPN is connected and running properly."
 if text.count(words) != 2: sys.exit(f"{ERRORS}: found {text.count(words)} times: {words}")
 path.write_text(text.replace(words, "Switch on the connection in WireGuard, then try again."), encoding="utf-8")
-for name, added in (INTENT, "TandemUpdates"), (CELLULAR, "TandemMobile"), (EXECUTOR, "TandemProgress"):
+for name, added in (INTENT, "TandemUpdates"), (INTENT, "TandemOffer"), (CELLULAR, "TandemMobile"), (EXECUTOR, "TandemProgress"), (EXECUTOR, "TandemReport"):
     with open(root / name, "a", encoding="utf-8") as file: file.write((pathlib.Path(__file__).parent / f"{added}.swift").read_text(encoding="utf-8"))
     print(f"added {added}")

@@ -32,6 +32,10 @@ with zipfile.ZipFile(path) as file:
     check("it tries the phone's own address", b"[Tandem] directly, " in program and b"attemptPairVerify" in program)
     check("a shortcut is told what really happened", b"Your apps are renewed. Airplane Mode can go off." in program)
     check("it shows how far an installation is", b"[Tandem] progress: " in program and b"TandemUpdater/installing.json" in program)
+    # Swift puts texts of up to 15 characters into the code itself, where they can't be found: only look for longer ones
+    check("it takes away what earlier installations left", b" leftovers of earlier installations taken away" in program)
+    check("it writes down how a renewal ended", b"[Tandem] report: " in program and b"TandemUpdater/renewals.json" in program)
+    check("it finds a newer Tandem", b"https://raw.githubusercontent.com/Seifonyx/Tandem/main/altstore.json" in program and b" is loaded and whole, it is installed now" in program)
     check("it tries on mobile data", b"[Tandem] without Wi-Fi: " in program and b"[Tandem] who answers, Wi-Fi " in program)
     check("an app is told the name of its shared storage", b"[Tandem] shared storage of " in program)
     print(f"SideStore {info.get('CFBundleShortVersionString')}, iOS {info.get('MinimumOSVersion')} and later, {len(names)} files, {len(program) // 1024} KB program")

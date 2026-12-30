@@ -44,24 +44,59 @@ enum UpdaterRules {
     // MARK: running out
 
     /// The day Tandem stops opening, from the profile inside it: a signed file with a property list in it.
-    static func end(ofProfile data: Data) -> Date? {
+    static func end(ofProfile data: Data) -> Date? { list(inProfile: data)?["ExpirationDate"] as? Date }
+
+    private static func list(inProfile data: Data) -> [String: Any]? {
         guard let from = data.range(of: Data("<?xml".utf8)), let to = data.range(of: Data("</plist>".utf8), in: from.lowerBound..<data.endIndex) else { return nil }
-        let list = try? PropertyListSerialization.propertyList(from: data.subdata(in: from.lowerBound..<to.upperBound), format: nil)
-        return (list as? [String: Any])?["ExpirationDate"] as? Date
+        return (try? PropertyListSerialization.propertyList(from: data.subdata(in: from.lowerBound..<to.upperBound), format: nil)) as? [String: Any]
     }
 
     /// The same day as the updater wrote it down (its widget_data.json). A renewal on the phone puts a new profile into iOS and leaves the one
     /// inside Tandem as it was, so that one alone would warn of a day that no longer counts.
-    static func end(ofRenewals data: Data, app: String = "com.kdt.livecontainer") -> Date? {
+    static func end(ofRenewals data: Data, app: String = "com.kdt.livecontainer") -> Date? { dates(ofRenewals: data, app: app)?.end }
+
+    static func dates(ofRenewals data: Data, app: String = "com.kdt.livecontainer") -> (made: Date?, end: Date)? {
         struct Renewals: Decodable {
-            struct App: Decodable { var bundleIdentifier: String; var expirationDate: Date }
+            struct App: Decodable { var bundleIdentifier: String; var expirationDate: Date; var refreshedDate: Date? }
             var allApps: [App]
         }
-        return (try? JSONDecoder().decode(Renewals.self, from: data))?.allApps.first { $0.bundleIdentifier == app }?.expirationDate
+        return (try? JSONDecoder().decode(Renewals.self, from: data))?.allApps.first { $0.bundleIdentifier == app }.map { ($0.refreshedDate, $0.expirationDate) }
     }
+
+    /// When the profile was made: with each installation from a PC or by the updater.
+    static func made(ofProfile data: Data) -> Date? { list(inProfile: data)?["CreationDate"] as? Date }
 
     /// Two days before, and once more on the last day. Nothing that is over already.
     static func warnings(end: Date, now: Date) -> [Date] {
         [end.addingTimeInterval(-48 * 3600), end.addingTimeInterval(-12 * 3600)].filter { $0 > now }
+    }
+}
+
+/// How the renewals are going, for the line above the apps.
+enum Renewal {
+    enum State: Equatable {
+        case good(last: Date, until: Date)
+        /// Nothing failed, but only two days are left.
+        case soon(until: Date)
+        case failed(at: Date, why: String, until: Date)
+
+        var isGood: Bool { if case .good = self { return true } else { return false } }
+    }
+
+    /// renewals.json, from the updater (ci/updater/TandemReport.swift).
+    private struct Report: Decodable { var tried: Double; var isDone: Bool; var reason: String? }
+
+    /// - profile: the one inside Tandem; renewals: the updater's widget_data.json. The later of the two counts.
+    static func state(profile: Data?, renewals: Data?, report: Data?, now: Date) -> State? {
+        let renewed = renewals.flatMap { UpdaterRules.dates(ofRenewals: $0) }
+        let ends = [profile.flatMap(UpdaterRules.end(ofProfile:)), renewed?.end].compactMap { $0 }
+        let made = [profile.flatMap(UpdaterRules.made(ofProfile:)), renewed?.made].compactMap { $0 }.filter { $0 <= now }
+        guard let until = ends.max(), let last = made.max() else { return nil }
+        if let report = report.flatMap({ try? JSONDecoder().decode(Report.self, from: $0) }), !report.isDone,
+           // Tandem itself was renewed in the same go: it was another app that failed
+           report.tried > last.timeIntervalSince1970 + 900 {
+            return .failed(at: Date(timeIntervalSince1970: report.tried), why: report.reason ?? "?", until: until)
+        }
+        return until.timeIntervalSince(now) < 48 * 3600 ? .soon(until: until) : .good(last: last, until: until)
     }
 }

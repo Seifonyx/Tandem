@@ -42,6 +42,8 @@ import UIKit
         var ended: Date?
         /// Tandem opened it again by itself.
         var isReopened = false
+        /// Since when another app or Tandem itself is on screen.
+        var hidden: Date?
         var view: UIView { controller?.view ?? sleeper! }
         var isAsleep: Bool { controller == nil }
     }
@@ -90,6 +92,9 @@ import UIKit
     private var opening: Set<String> = []
     /// Over an app that is starting, until it has drawn itself.
     private var covers: [String: StageSleeper] = [:]
+    /// Over an app that rests (StageRest), and what it had worked by then.
+    private var resting: [String: (card: StageSleeper, since: Date, work: Double?)] = [:]
+    private var isAskingForSound = false
     private var isAway = false
     private var returned: Date?
     /// Opened again at the start and not yet proven to stay open: not on screen again if Tandem ends before it is.
@@ -130,6 +135,7 @@ import UIKit
     func show(uuid: String) -> Bool {
         // one that is asleep is opened like any other, and takes its card's place
         guard let app = apps[uuid], let controller = app.controller else { return false }
+        wake(uuid)
         if let url = UserDefaults.standard.string(forKey: "launchAppUrlScheme") {
             UserDefaults.standard.removeObject(forKey: "launchAppUrlScheme")
             controller.appSceneVC.openURLScheme(url)
@@ -157,6 +163,7 @@ import UIKit
         }
         NotificationCenter.default.post(name: Notification.Name("TDAppEnded"), object: nil)
         covers[uuid] = nil
+        resting.removeValue(forKey: uuid)?.card.removeFromSuperview()
         let wasOnScreen = order.current == uuid
         let end = howItEnded(app, onScreen: wasOnScreen)
         if order.floating == uuid {
@@ -244,7 +251,10 @@ import UIKit
         handle.onActivate = { [weak self] in self?.handleTapped() }
         window.addSubview(handle)
         placeHandle(savedHandlePosition, in: window.bounds.size)
-        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.keepHandle() } }
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated {
+            self?.keepHandle()
+            self?.letRest()
+        } }
         timer.tolerance = 0.3
         RunLoop.main.add(timer, forMode: .common)
         handleTimer = timer
@@ -346,8 +356,10 @@ import UIKit
             view.isHidden = uuid != order.current
             view.layer.cornerRadius = 0
             app.controller?.appSceneVC?.setHidden(uuid != order.current)
+            apps[uuid]?.hidden = uuid == order.current ? nil : app.hidden ?? Date()
         }
         if let current = order.current, let app = apps[current] {
+            wake(current)
             host.bringSubviewToFront(app.view)
         }
         dim.isHidden = true
@@ -427,6 +439,7 @@ import UIKit
             round(app.view)
             app.view.alpha = 1
             app.view.isHidden = false
+            wake(uuid)
         }
         movePull(0)
     }
@@ -730,6 +743,7 @@ import UIKit
             self.liftedCard = nil
             app.view.isHidden = true
             self.covers[app.uuid] = nil
+            self.resting[app.uuid] = nil
             self.order.close(app.uuid)
             self.removeCard(app.uuid)
             self.apps[app.uuid] = nil
@@ -738,6 +752,25 @@ import UIKit
             // its process ends a moment later, and appExited takes the view away
             if let controller = app.controller { controller.closeWindow() } else { app.view.removeFromSuperview() }
         }
+    }
+
+    /// For a backup: nothing may be writing then.
+    func closeAll() {
+        finishAnimations()
+        guard !apps.isEmpty else { return }
+        log("closing all \(apps.count)")
+        if order.floating != nil { smallWindow?.stop(false) }
+        let open = Array(apps.values)
+        apps = [:]
+        covers = [:]
+        resting = [:]
+        opening = []
+        for app in open {
+            order.close(app.uuid)
+            app.view.isHidden = true
+            if let controller = app.controller { controller.closeWindow() } else { app.view.removeFromSuperview() }
+        }
+        settle()
     }
 
     private func removeCard(_ uuid: String) {
@@ -785,6 +818,66 @@ import UIKit
         }
     }
 
+    // MARK: - Apps that rest
+
+    /// Once a second. An app that may rest does so when it has been out of sight for a while and plays nothing.
+    private func letRest() {
+        guard phase == .resting, !isAway, !isAskingForSound, let chosen = UserDefaults.standard.stringArray(forKey: StageRest.key), !chosen.isEmpty else { return }
+        let given = UserDefaults.standard.double(forKey: "TDRestPatience"), patience = given > 0 ? given : StageRest.patience
+        let ready = { [weak self] () -> [App] in
+            guard let self, self.phase == .resting, !self.isAway else { return [] }
+            return self.apps.values.filter { app in
+                chosen.contains(app.bundle) && !app.isAsleep && app.uuid != self.order.current && app.uuid != self.order.floating && self.resting[app.uuid] == nil
+                    && self.covers[app.uuid] == nil && app.hidden.map { Date().timeIntervalSince($0) >= patience } == true && app.controller?.appSceneVC?.isPlaying == false
+            }
+        }
+        guard !ready().isEmpty else { return }
+        isAskingForSound = true
+        // the answer comes from another process: never waited for on the main thread
+        DispatchQueue.global(qos: .utility).async {
+            let isSound = AVAudioSession.sharedInstance().isOtherAudioPlaying
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                let isSoundKnown = self.apps.values.contains { $0.controller?.appSceneVC?.isPlaying == true }
+                for app in ready() {
+                    guard let scene = app.controller?.appSceneVC, let hidden = app.hidden,
+                          StageRest.begins(hiddenFor: Date().timeIntervalSince(hidden), patience: patience, isPlaying: scene.isPlaying, says: scene.saysWhenItPlays,
+                                           isSound: isSound, isSoundKnown: isSoundKnown) else { continue }
+                    self.rest(app, scene)
+                }
+                // asked again in some seconds, not every second, while something plays
+                DispatchQueue.main.asyncAfter(deadline: .now() + min(5, patience)) { self.isAskingForSound = false }
+            }
+        }
+    }
+
+    private func rest(_ app: App, _ scene: AppSceneViewController) {
+        // iOS may take the picture of an app that rests, so its icon and name are over it until it is back
+        let card = makeSleeper(uuid: app.uuid, name: app.name, info: app.info)
+        card.isUserInteractionEnabled = false
+        card.isOpening = true
+        card.frame = app.view.bounds
+        app.view.addSubview(card)
+        resting[app.uuid] = (card, Date(), scene.workSoFar)
+        scene.setResting(true)
+        log("\(app.name) rests\(scene.workSoFar.map { String(format: ", it worked %.1f s in %.0f min", $0, Date().timeIntervalSince(app.opened) / 60) } ?? "")")
+    }
+
+    /// Before it is seen again, so that it is there when it arrives.
+    private func wake(_ uuid: String) {
+        guard let was = resting.removeValue(forKey: uuid), let app = apps[uuid] else { return }
+        apps[uuid]?.hidden = order.current == uuid ? nil : Date()
+        app.controller?.appSceneVC?.setResting(false)
+        var worked = ""
+        if let before = was.work, let now = app.controller?.appSceneVC?.workSoFar { worked = String(format: ", it worked %.1f s meanwhile", max(0, now - before)) }
+        log("\(app.name) is back after \(Int(Date().timeIntervalSince(was.since))) s of rest\(worked)")
+        UIView.animate(withDuration: 0.22, delay: 0.35, options: .allowUserInteraction) {
+            was.card.alpha = 0
+        } completion: { _ in
+            was.card.removeFromSuperview()
+        }
+    }
+
     // MARK: - Apps iOS closed
 
     @objc private func left() {
@@ -798,6 +891,8 @@ import UIKit
         isAway = false
         returned = Date()
         tell("io.github.seifonyx.tandem.back")
+        // coming back, iOS may have woken them
+        for uuid in resting.keys { apps[uuid]?.controller?.appSceneVC?.setResting(true) }
         drawAgain()
         // iOS says which apps it closed in the first moment after this
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { [weak self] in
@@ -860,6 +955,7 @@ import UIKit
         app.sleeper = sleeper
         app.ended = Date()
         apps[app.uuid] = app
+        resting[app.uuid] = nil
         labels[app.uuid]?.withdrawSmallWindow()
         if phase == .resting { settle() }
     }

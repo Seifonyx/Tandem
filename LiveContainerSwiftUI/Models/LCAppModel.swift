@@ -226,6 +226,7 @@ class LCAppModel: ObservableObject, Hashable {
         if isAppRunning {
             return
         }
+        if BackupManager.isBusy { throw "td.backup.busy".loc }
         
         if uiContainers.isEmpty {
             let newName = NSUUID().uuidString
