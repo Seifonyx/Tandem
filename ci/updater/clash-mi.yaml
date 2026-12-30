@@ -1,0 +1,12 @@
+# Settings for Clash Mi, so that Tandem can renew itself without Wi-Fi (AGENTS.md, "Tandem's own updater").
+# What the phone sends to 10.7.0.1 comes back to the phone. Everything else goes straight to the internet: there is no server.
+mode: rule
+proxies: []   # none, but Clash Mi only takes settings with this word in them
+rules:
+  - MATCH,DIRECT
+tun:
+  enable: true
+  stack: gvisor
+  auto-route: true
+  loopback-address:
+    - 10.7.0.1
