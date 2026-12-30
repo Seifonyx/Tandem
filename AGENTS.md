@@ -229,7 +229,7 @@ Ask before deleting anything in the phone's container.
   each installation lies in a folder with a new name. Tandem says it above the apps, its widget (if there is one) by a notification. Confirmed on the phone with 4.0.12 on 30 December 2026 (not the widget's part).
 - A green tile tapped while iOS replaces Tandem says `com.apple.extensionKit.errorDomain error 2` (once, 30 December 2026, 9:00 PM, install began 8:59:56). Likely
   because its helper is replaced too; two recorded taps afterwards, one with Tandem closed, worked. Look again if it comes without an update.
-- `TandemTidy` (build 10, built on 30 December 2026, not on the phone yet): each installation of Tandem left its unpacked copy in the container's `tmp`, 690 MB by the evening of 30 December 2026.
+- `TandemTidy` (build 10, on the phone since 31 December 2026: only the last one's 124 MB were left): each installation of Tandem left its unpacked copy in the container's `tmp`, 690 MB by the evening of 30 December 2026.
 - Installing a newer Tandem without Wi-Fi goes the same way as a renewal: `SendAppOperation` waits for Airplane Mode. The .ipa gets to the phone as a draft release
   (only seen when signed in to GitHub): the chat takes 30 MB at most.
 - `TandemReport.swift` (build 10): writes `TandemUpdater/renewals.json` after each "Refresh All Apps" (when, whether it worked, why not), says so when nobody
@@ -240,7 +240,8 @@ Ask before deleting anything in the phone's container.
 - Proven on the phone on 30 December 2026: a copy fetched, signed and opened by itself (builds 2 and 3), and at 16:32 all six parts of Tandem renewed
   at the first tap (build 3). At 16:50 Shortcuts renewed Tandem and Setpoint by itself (the updater had been opened 7 minutes before).
   Installing a newer Tandem: 4.0.11 on mobile data at 19:08, 4.0.12 on Wi-Fi at 20:59, both on 30 December 2026.
-  Not yet: a renewal by Shortcuts long after Tandem was closed (the 7:00 run).
+  4.1.1 on 31 December 2026 at 1:11 AM by the updater itself, no PC: updater 12 fetched, started 1:11:31, Tandem open again 1:12:17.
+  The Update button of 4.1.1 is first used by the version after it. Not yet: a renewal by Shortcuts long after Tandem was closed (the 7:00 run).
 - GitHub shows a new `updater.json` up to 5 minutes late: an updater offered just before Tandem is opened isn't seen until it is opened again.
 - The PC's own signing tool: SideSign's CLI in Ubuntu, `~/updater/SideSign`, built with a stand-in for its emulator (`~/updater/AnisetteKit`).
 - SideStore takes no contributions written by an AI: never open a pull request there.
