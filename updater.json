@@ -1,6 +1,6 @@
 {
-  "build": 11,
-  "url": "https://github.com/Seifonyx/Tandem/releases/download/updater-11/updater-11.zip",
-  "sha256": "4ba70ac825acacd02fb76ebc7983756df9360d3c9174cafd5d7434814914b9a3",
+  "build": 12,
+  "url": "https://github.com/Seifonyx/Tandem/releases/download/updater-12/updater-12.zip",
+  "sha256": "bb62e4e5f9f182afa81e146684471f8c8a40500fd8f7fe808628e746130fc6aa",
   "tandem": "4.0.9"
 }

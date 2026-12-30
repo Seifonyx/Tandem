@@ -17,6 +17,16 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "4.1.1",
+          "buildVersion": "4.1.1",
+          "date": "2026-12-30T22:08:21Z",
+          "localizedDescription": "• Update installs a new Tandem on the iPhone itself. It opened AltStore before.\n\nBuild 1007",
+          "downloadURL": "https://github.com/Seifonyx/Tandem/releases/download/v4.1.1/Tandem.ipa",
+          "size": 35382760,
+          "sha256": "57f9101fed2fd9c8929211771102f828836759b7de2ce499fb8abfc604734c9c",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "4.1.0",
           "buildVersion": "4.1.0",
           "date": "2026-12-30T21:10:12Z",
