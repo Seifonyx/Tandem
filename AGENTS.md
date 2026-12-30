@@ -192,6 +192,7 @@ Ask before deleting anything in the phone's container.
 - First renewal without the PC: 30 December 2026, 16:16, build 2, Tandem alone. Build 3 renews its parts as well (`useMainProfile`). What is on the phone:
   the profiles' dates over the cable (`MisagentService.copy_all`), never only what the updater shows.
 - `planWarnings`: iOS itself says when Tandem runs out, 2 days and 12 hours before.
-- Not proven on a phone: that such a copy loads, above all in the background (`hookDlopen`).
+- Proven on the phone on 30 December 2026: a copy fetched, signed and opened by itself (builds 2 and 3), and at 16:32 all six parts of Tandem renewed
+  at the first tap (build 3). Not yet: a renewal in the background from Shortcuts, and installing a newer version.
 - The PC's own signing tool: SideSign's CLI in Ubuntu, `~/updater/SideSign`, built with a stand-in for its emulator (`~/updater/AnisetteKit`).
 - SideStore takes no contributions written by an AI: never open a pull request there.
