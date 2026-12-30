@@ -253,6 +253,15 @@ private func waitForWireGuard() async {
 public func ensureMinimuxerReady() async throws {
     await waitForWireGuard()
 """),
+    # An app and its widget find the storage they share by the name in its Info.plist, as AltStore writes it: Apple's name for it has the team in it.
+    # SideStore no longer writes it, so Setpoint's widget would have been empty after an install (30 December 2026).
+    ("SideStore/Core/Operations/PipelineOperations/ResignAppOperation.swift", """            // To keep file providers working, remap the NSExtensionFileProviderDocumentGroup, if there is one.
+""", """            if !appGroups.isEmpty {
+                infoDictionary["ALTAppGroups"] = appGroups
+                debugLog("[Tandem] shared storage of \\(newBundleID): \\(appGroups.joined(separator: ", "))")
+            }
+            // To keep file providers working, remap the NSExtensionFileProviderDocumentGroup, if there is one.
+"""),
 ]
 
 root = pathlib.Path(sys.argv[1])

@@ -191,6 +191,7 @@ Ask before deleting anything in the phone's container.
 - WireGuard greets it again some 20 seconds after it was opened, so a renewal waits (`waitForWireGuard`).
 - First renewal without the PC: 30 December 2026, 16:16, build 2, Tandem alone. Build 3 renews its parts as well (`useMainProfile`). What is on the phone:
   the profiles' dates over the cable (`MisagentService.copy_all`), never only what the updater shows.
+- `ALTAppGroups` in an app's Info.plist is how it finds the storage it shares with its widget (Setpoint). SideStore no longer writes it, build 4 does.
 - `planWarnings`: iOS itself says when Tandem runs out, 2 days and 12 hours before.
 - Proven on the phone on 30 December 2026: a copy fetched, signed and opened by itself (builds 2 and 3), and at 16:32 all six parts of Tandem renewed
   at the first tap (build 3). Not yet: a renewal in the background from Shortcuts, and installing a newer version.
