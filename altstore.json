@@ -17,6 +17,16 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "4.1.0",
+          "buildVersion": "4.1.0",
+          "date": "2026-12-30T21:10:12Z",
+          "localizedDescription": "• Backup: your apps, what is in them, their sign-ins and Tandem's settings in one file that only your password opens. Settings, Backup. Restoring shows what is in it first, and changes everything or nothing.\n• Above your apps you see when Tandem was last renewed and until when it opens, or why a renewal didn't work. If the daily one doesn't run, you get a message.\n• Battery: choose apps that rest while you use another one. What plays goes on playing.\n• Websites: files can be downloaded and saved to Files. Pull the page down and tap Options to find a word on it or change the size of its text, which each website remembers.\n\nBuild 999",
+          "downloadURL": "https://github.com/Seifonyx/Tandem/releases/download/v4.1.0/Tandem.ipa",
+          "size": 35355177,
+          "sha256": "8a3455c8b5633d68920b55a5a896bfb4a152d98ca2263a58daab32620aecc146",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "4.0.12",
           "buildVersion": "4.0.12",
           "date": "2026-12-30T19:43:46Z",
