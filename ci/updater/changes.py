@@ -267,7 +267,70 @@ public func ensureMinimuxerReady() async throws {
     return await minimuxer.core.isReady(withNetworkCheck: !isEnabled)
 """, """    let result = await minimuxer.core.isReady(withNetworkCheck: false)
     if !minimuxer.network.isWifiSatisfied { debugLog("[Tandem] without Wi-Fi: \\(result)") }
+    let port = remotePairingPortCache
+    Task { await TandemProbe.shared.run(port: port) }
     return result
+}
+
+/// Who answers at the installer's port, for the log: tells a VPN that doesn't loop back from an iOS that doesn't listen. No addresses in it.
+private actor TandemProbe {
+    static let shared = TandemProbe()
+    private var last = Date.distantPast
+
+    func run(port: UInt16) async {
+        guard Date().timeIntervalSince(last) > 20 else { return }
+        last = Date()
+        let places = [("vpn", "10.7.0.1"), ("lo0", "127.0.0.1")] + Self.own()
+        let answers = await withTaskGroup(of: String.self) { group in
+            for (name, host) in places { group.addTask { "\\(name) \\(await Self.knock(host, port))" } }
+            var all: [String] = []
+            for await one in group { all.append(one) }
+            return all.sorted()
+        }
+        debugLog("[Tandem] who answers, Wi-Fi \\(minimuxer.network.isWifiSatisfied ? "on" : "off"): \\(answers.joined(separator: ", "))")
+    }
+
+    private static func own() -> [(String, String)] {
+        var found: [(String, String)] = [], first: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&first) == 0 else { return [] }
+        defer { freeifaddrs(first) }
+        var next = first
+        while let one = next?.pointee {
+            next = one.ifa_next
+            guard let address = one.ifa_addr, address.pointee.sa_family == sa_family_t(AF_INET) else { continue }
+            let name = String(cString: one.ifa_name)
+            var text = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            guard name != "lo0", getnameinfo(address, socklen_t(address.pointee.sa_len), &text, socklen_t(text.count), nil, 0, NI_NUMERICHOST) == 0 else { continue }
+            found.append((name, String(cString: text)))
+        }
+        return found
+    }
+
+    private static func knock(_ host: String, _ port: UInt16) async -> String {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global().async {
+                let line = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+                guard line >= 0 else { return continuation.resume(returning: "no socket") }
+                _ = fcntl(line, F_SETFL, O_NONBLOCK)
+                var to = sockaddr_in()
+                to.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+                to.sin_family = sa_family_t(AF_INET)
+                to.sin_port = port.bigEndian
+                inet_pton(AF_INET, host, &to.sin_addr)
+                let started = withUnsafePointer(to: &to) {
+                    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.connect(line, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+                }
+                var code: Int32 = started == 0 ? 0 : errno
+                if code == EINPROGRESS {
+                    var wait = pollfd(fd: line, events: Int16(POLLOUT), revents: 0)
+                    var size = socklen_t(MemoryLayout<Int32>.size)
+                    if poll(&wait, 1, 1500) > 0 { getsockopt(line, SOL_SOCKET, SO_ERROR, &code, &size) } else { code = ETIMEDOUT }
+                }
+                Darwin.close(line)
+                continuation.resume(returning: code == 0 ? "yes" : "no (\\(String(cString: strerror(code))))")
+            }
+        }
+    }
 """),
 ]
 
