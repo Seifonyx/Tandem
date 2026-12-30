@@ -3,10 +3,14 @@
 
 /// Newer versions are installed together with the renewal, without being asked for each. Tandem itself comes last, because iOS
 /// closes it for that. Added by ci/updater/changes.py.
+/// SideStore ties the app it is in to its own list, which knows nothing of Tandem. So Tandem's list is read here (TandemOffer), and its
+/// .ipa installed like one that a person picked.
 @available(iOS 17.0, tvOS 17.0, *)
 @MainActor
 enum TandemUpdates
 {
+    private static var offer: TandemOffer?
+
     /// The lists of apps are read again. Without them it is only a renewal.
     static func look() async
     {
@@ -22,8 +26,9 @@ enum TandemUpdates
     static func install(tandem: Bool) async -> Set<String>
     {
         guard TandemNetwork.hasWiFi else { return [] }
+        if tandem { return await self.installTandem() ? [StoreApp.altstoreAppID] : [] }
         let waiting = InstalledApp.fetchActiveApps(in: DatabaseManager.shared.viewContext).filter {
-            $0.hasUpdate && ($0.bundleIdentifier == StoreApp.altstoreAppID) == tandem
+            $0.hasUpdate && $0.bundleIdentifier != StoreApp.altstoreAppID
         }
         var done: Set<String> = []
         for app in waiting
@@ -40,9 +45,60 @@ enum TandemUpdates
         return done
     }
 
-    static func isWaiting() -> Bool
+    static func isWaiting() async -> Bool
     {
-        TandemNetwork.hasWiFi && InstalledApp.fetchActiveApps(in: DatabaseManager.shared.viewContext).contains { $0.hasUpdate && $0.bundleIdentifier == StoreApp.altstoreAppID }
+        self.offer = nil
+        guard TandemNetwork.hasWiFi, let installed = ALTApplication(fileURL: Bundle.Info.activeBundleURL)?.version else { return false }
+        do
+        {
+            var request = URLRequest(url: TandemOffer.list, timeoutInterval: 20)
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            self.offer = TandemOffer(list: data, installed: installed)
+            debugLog("[TandemUpdates] Tandem \(installed) is installed, \(self.offer.map { "\($0.version) is there" } ?? "nothing newer is there")")
+        }
+        catch { debugLog("[TandemUpdates] Tandem's list couldn't be read: \(error.localizedDescription)") }
+        return self.offer != nil
+    }
+
+    /// When it works iOS closes Tandem before this comes back.
+    private static func installTandem() async -> Bool
+    {
+        guard let offer = self.offer else { return false }
+        self.offer = nil
+        // TandemTidy takes it away when iOS closed Tandem
+        let files = FileManager.default, folder = files.temporaryDirectory.appendingPathComponent(TandemTidy.download, isDirectory: true)
+        defer { try? files.removeItem(at: folder) }
+        do
+        {
+            let (loaded, response) = try await URLSession.shared.download(from: offer.url)
+            defer { try? files.removeItem(at: loaded) }
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            let ipa = folder.appendingPathComponent("Tandem-\(offer.version).ipa")
+            try? files.removeItem(at: folder)
+            try files.createDirectory(at: folder, withIntermediateDirectories: true)
+            try files.moveItem(at: loaded, to: ipa)
+            let isWhole = try await Task.detached
+            {
+                let data = try Data(contentsOf: ipa, options: .mappedIfSafe)
+                guard Int64(data.count) == offer.size else { return false }
+                return try offer.sha256.map { wanted in SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() == wanted } ?? true
+            }.value
+            guard isWhole else { throw URLError(.cannotDecodeContentData) }
+            debugLog("[TandemUpdates] Tandem \(offer.version) is loaded and whole, it is installed now")
+            // nothing runs after it. If it fails, what comes next is written over this
+            await TandemReport.write(nil)
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                _ = AppManager.shared.install(.url(ipa)) { continuation.resume(with: $0.map { _ in }) }
+            }
+            return true
+        }
+        catch
+        {
+            debugLog("[TandemUpdates] Tandem \(offer.version) couldn't be installed: \(error.localizedDescription)")
+            return false
+        }
     }
 
     private final class Once: @unchecked Sendable

@@ -196,6 +196,8 @@ Ask before deleting anything in the phone's container.
 - `ci/updater/build.sh` builds it (Bitrise's workflow `updater`): LiveContainer's SideStore at the commit in `ci/updater/version`, `changes.py` on top, and
   `as_library.py` makes the program loadable. `BUILD` counts up with each one offered. `into_app.py` puts the one `updater.json` names into Tandem.
 - `TandemUpdates.swift` in it: "Refresh All Apps" installs newer versions too, other apps first, Tandem last because iOS closes it for that.
+  SideStore ties itself to its own list (sidestore.io), so up to build 10 a public Tandem was never found. From build 11 on `TandemOffer.swift` reads
+  altstore.json on `main`, and the .ipa is installed like one a person picked. The log says `[TandemUpdates] Tandem 4.0.12 is installed, 4.1.0 is there`.
 - It signs with the certificate Tandem already has: `XPCClient.m` hands it over in memory, `changes.py` uses it when Apple still lists it. Otherwise
   the sign-in offers to cancel that one, and every app signed with it would stop opening.
 - Tandem's shared data is in AltStore's group (`appGroupID` takes the one with an `Apps` folder). SideStore's own code drops that group at a renewal,

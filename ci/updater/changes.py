@@ -11,6 +11,7 @@ EXECUTOR = "SideStore/Core/Operations/PipelineExecutor.swift"
 PEERS = "Dependencies/minimuxer/Sources/Services/DeviceConnectionManager.swift"
 
 CHANGES = [
+    (INTENT, "import AppIntents\n", "import AppIntents\nimport CryptoKit\n"),
     # A sign-in that Apple refuses is tried 6 times at most, not 40: more could get the person's Apple account locked.
     ("Dependencies/SideSign/Sources/Anisette/SignInFailover.swift",
      "public static let identitiesPerServer = 20", "public static let identitiesPerServer = 3"),
@@ -486,6 +487,6 @@ path = root / ERRORS
 text, words = path.read_text(encoding="utf-8"), "Please make sure LocalDevVPN is connected and running properly."
 if text.count(words) != 2: sys.exit(f"{ERRORS}: found {text.count(words)} times: {words}")
 path.write_text(text.replace(words, "Switch on the connection in WireGuard, then try again."), encoding="utf-8")
-for name, added in (INTENT, "TandemUpdates"), (CELLULAR, "TandemMobile"), (EXECUTOR, "TandemProgress"), (EXECUTOR, "TandemReport"):
+for name, added in (INTENT, "TandemUpdates"), (INTENT, "TandemOffer"), (CELLULAR, "TandemMobile"), (EXECUTOR, "TandemProgress"), (EXECUTOR, "TandemReport"):
     with open(root / name, "a", encoding="utf-8") as file: file.write((pathlib.Path(__file__).parent / f"{added}.swift").read_text(encoding="utf-8"))
     print(f"added {added}")

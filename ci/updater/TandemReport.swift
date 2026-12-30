@@ -19,9 +19,11 @@ enum TandemReport
         if error is CancellationError { return }
         let now = Date().timeIntervalSince1970
         let before = self.place.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
-        let last = before["done"] as? Double
+        // a newer Tandem that couldn't be installed is followed by a renewal: that is one go, not two
+        let last = [before["done"], before["earlier"]].compactMap { $0 as? Double }.first { now - $0 > 3600 }
         var report: [String: Any] = ["tried": now, "isDone": error == nil]
-        if error == nil { report["done"] = now } else { report["done"] = last }
+        report["done"] = error == nil ? now : before["done"]
+        report["earlier"] = last
         report["reason"] = error.map { String($0.localizedDescription.prefix(300)) }
         do { if let place = self.place { try JSONSerialization.data(withJSONObject: report).write(to: place, options: .atomic) } }
         catch { debugLog("[Tandem] report: can't be written: \(error)") }

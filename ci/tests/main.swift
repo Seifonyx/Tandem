@@ -455,6 +455,18 @@ check("one that failed before the last good one isn't", Renewal.state(profile: n
 check("another app that failed in the same go says nothing about Tandem", Renewal.state(profile: nil, renewals: renewals(made: -2, ends: 166), report: report(-1.95, done: false), now: nowIs)?.isGood == true)
 check("two days left are said, nothing known isn't", Renewal.state(profile: profile(made: -140, ends: 28), renewals: nil, report: nil, now: nowIs) == .soon(until: hours(28)) && Renewal.state(profile: nil, renewals: Data("{}".utf8), report: nil, now: nowIs) == nil)
 
+// the updater finds a newer Tandem in Tandem's own list
+func offer(_ versions: [(String, String)], installed: String = "4.0.12", app: String = "com.kdt.livecontainer") -> TandemOffer? {
+    let all = versions.map { #"{"version":"\#($0.0)","downloadURL":"\#($0.1)","size":5,"sha256":"AB"}"# }.joined(separator: ",")
+    return TandemOffer(list: Data(#"{"name":"Tandem","apps":[{"bundleIdentifier":"\#(app)","versions":[\#(all)]}]}"#.utf8), installed: installed)
+}
+let ours = "https://github.com/Seifonyx/Tandem/releases/download/v4.1.0/Tandem.ipa"
+check("a newer Tandem is found", offer([("4.1.0", ours), ("4.0.12", ours)]) == offer([("4.0.12", ours), ("4.1.0", ours)]) && offer([("4.1.0", ours)])?.version == "4.1.0" && offer([("4.1.0", ours)])?.sha256 == "ab")
+check("the same or an older one isn't offered", offer([("4.1.0", ours)], installed: "4.1.0") == nil && offer([("4.1.0", ours)], installed: "4.1") == nil && offer([("4.0.8", ours)]) == nil)
+check("4.10 is newer than 4.9", TandemOffer.isNewer("4.10.0", than: "4.9.3") && !TandemOffer.isNewer("4.9.3", than: "4.10.0") && !TandemOffer.isNewer("new", than: "4.0"))
+check("only Tandem's own releases", offer([("4.1.0", "https://example.com/Tandem.ipa")]) == nil && offer([("4.1.0", "https://github.com/Seifonyx/Tandem/releases/download/../../x")]) == nil && offer([("4.1.0", ours)], app: "other") == nil)
+check("a broken list offers nothing", TandemOffer(list: Data("<html>".utf8), installed: "4.0.12") == nil)
+
 // downloads and the size of the text on websites
 check("a download can't lead outside its folder", SiteRules.fileName("../../a.txt") == "-..-a.txt" && SiteRules.fileName("..") == "Download" && SiteRules.fileName("") == "Download" && SiteRules.fileName("Bill 12.pdf") == "Bill 12.pdf")
 check("a very long name is cut and keeps its ending", SiteRules.fileName(String(repeating: "a", count: 400) + ".pdf") == String(repeating: "a", count: 60) + ".pdf")

@@ -224,6 +224,9 @@ final class TandemPanel
 /// (seen on the phone, 30 December 2026). Taken away at the next start.
 enum TandemTidy
 {
+    /// Where a newer Tandem is loaded to (TandemUpdates).
+    static let download = "TandemUpdate"
+
     static func start()
     {
         DispatchQueue.global(qos: .utility).async
@@ -235,7 +238,7 @@ enum TandemTidy
             for folder in (try? files.contentsOfDirectory(at: files.temporaryDirectory, includingPropertiesForKeys: Array(keys))) ?? []
             {
                 let inside = (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys))) ?? []
-                if !inside.isEmpty, old(folder), inside.allSatisfy({ ["App.app", "App.ipa"].contains($0.lastPathComponent) })
+                if !inside.isEmpty, old(folder), inside.allSatisfy({ ["App.app", "App.ipa"].contains($0.lastPathComponent) || folder.lastPathComponent == self.download })
                 {
                     if (try? files.removeItem(at: folder)) != nil { gone += 1 }
                 }
