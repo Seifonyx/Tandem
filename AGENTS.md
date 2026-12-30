@@ -146,7 +146,7 @@ apps open at once, each full screen, with switching the apps never notice; and a
   cancelled counts too. One at a time: a second one started beside a running one was thrown away ("credits exhausted"). The 6 were used up on 30 December 2026. Pay-As-You-Go stays off.
 - CircleCI is the third one, and the one to use: `.circleci/config.yml`, 30,000 free credits a month at 200 a minute, so 150 minutes, no card. It has
   Xcode 26.6 and 27.3. Started by hand on branch and `what`: `all` builds the updater and a Tandem with it inside, `tandem` or `updater` one of them. A
-  push starts nothing. Not proven yet: its first build.
+  push starts nothing. First build 30 December 2026: `all` took 16 minutes (about 3,200 credits), every check passed. Its files are public by address (`output.circle-artifacts.com`).
 - Tests: `ci/tests/main.swift` (rules) and `ci/harness` (the real Stage code over stand-in apps, driven by touches).
   An app really running inside Tandem can only be tested on the phone.
 - Why an app ended on the phone: `pymobiledevice3 crash ls --mobdev2`, then the `LiveProcess-….ips` of that minute.
