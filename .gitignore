@@ -12,3 +12,5 @@ Dependencies/OpenSSL.xcframework
 build/
 ci/harness/StageHarness.xcodeproj
 ci/harness/Site/film.mp4
+
+__pycache__/
