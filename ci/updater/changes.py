@@ -262,6 +262,13 @@ public func ensureMinimuxerReady() async throws {
             }
             // To keep file providers working, remap the NSExtensionFileProviderDocumentGroup, if there is one.
 """),
+    # Mobile data: it stopped by itself without Wi-Fi. Now it tries, and the log says how far it came.
+    ("SideStore/Core/DeviceApi/MinimuxerWrapper.swift", """    let isEnabled = CellularRefreshManager.shared.isEnabled
+    return await minimuxer.core.isReady(withNetworkCheck: !isEnabled)
+""", """    let result = await minimuxer.core.isReady(withNetworkCheck: false)
+    if !minimuxer.network.isWifiSatisfied { debugLog("[Tandem] without Wi-Fi: \\(result)") }
+    return result
+"""),
 ]
 
 root = pathlib.Path(sys.argv[1])
