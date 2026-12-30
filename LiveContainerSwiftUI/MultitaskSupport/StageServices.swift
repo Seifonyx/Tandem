@@ -13,6 +13,10 @@ import UIKit
 @MainActor enum StageServices {
     static func install() {
         let stage = StageManager.shared
+        if let app = UserDefaults.standard.string(forKey: "TDOpensInTandem") {
+            UserDefaults.standard.removeObject(forKey: "TDOpensInTandem")
+            TandemLog.write("stage: \(app) was asked for while Tandem wasn't running, it opens inside")
+        }
         stage.reopening = StageReopening(remembers: { model($0) != nil }, open: openAgain, lastSeen: lastSeen)
         if AVPictureInPictureController.isPictureInPictureSupported() {
             stage.smallWindow = StageSmallWindow(

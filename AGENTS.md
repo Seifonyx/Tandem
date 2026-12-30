@@ -32,6 +32,9 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - An app that starts has its card over it (`cover`) until it says in `.tandem-state` that its first screen is up (`ready`), 6 seconds at
   most. `StageServices` keeps that page mapped while the app is open, and clears it before each start (`startedAnew`). Tandem writes
   `hidden` in it, so an app nobody sees looks at its status bar every 2 seconds instead of twice a second.
+- `TDLaunchChoice.h`: an app asked for by LaunchAppExtension (Shortcuts) or the share sheet while Tandem isn't running used to be started in Tandem's place by
+  `LCBootstrap`, so without the handle. In full screen mode Tandem starts and the link opens it inside (`stage: ... it opens inside` in the log).
+- `keepHandle` looks once a second whether the handle is on top, and says what was over it.
 - With one app open a tap on the handle switches (`jump`): the phone's log of 26 December 2026 had five visits to the switcher with one card.
 - `StageRefresh` counts the pictures of every movement. The log says `moved with 48 pictures, 0 late, the longest took 9 ms`: late means over
   25 ms, so a stutter in Tandem itself. What an app draws isn't in it.

@@ -17,6 +17,7 @@
 #include "../litehook/src/litehook.h"
 #import "Tweaks/Tweaks.h"
 #import "Tweaks/TDUpdater.h"
+#import "Tweaks/TDLaunchChoice.h"
 #include <mach-o/ldsyms.h>
 
 extern char **environ;
@@ -751,6 +752,22 @@ static void exceptionHandler(NSException *exception) {
     }
 }
 
+/// Tandem: whether Tandem itself starts for an app that was asked for from outside, and opens it inside (TDLaunchChoice.h).
+static BOOL TDStartsTandemFor(NSString *app) {
+    NSURL *extension = [lcMainBundle.builtInPlugInsURL URLByAppendingPathComponent:@"LiveProcess.appex"];
+    if([app isEqualToString:@"builtinSideStore"] || ![NSFileManager.defaultManager fileExistsAtPath:extension.path]) return NO;
+    NSString *documents = [NSString stringWithFormat:@"%s/Documents", getenv("LC_HOME_PATH")];
+    NSString *shared = [LCSharedUtils.appGroupPath.path stringByAppendingPathComponent:@"LiveContainer"];
+    NSDictionary *info = nil;
+    for(NSString *place in @[documents, shared ?: documents]) {
+        info = info ?: [NSDictionary dictionaryWithContentsOfFile:[NSString stringWithFormat:@"%@/Applications/%@/LCAppInfo.plist", place, app]];
+    }
+    // one that isn't there is told in Tandem as well
+    NSNumber *mode = [lcSharedDefaults objectForKey:@"LCMultitaskMode"], *multitasks = [lcUserDefaults objectForKey:@"LCLaunchInMultitaskMode"];
+    return TDOpensInTandem(mode ? mode.integerValue : -1, multitasks ? multitasks.boolValue : -1,
+                           [info[@"MultitaskSpecified"] integerValue], [info[@"classicMode"] boolValue]);
+}
+
 int LiveContainerMain(int argc, char *argv[]) {
     lcMainBundle = [NSBundle mainBundle];
     lcUserDefaults = NSUserDefaults.standardUserDefaults;
@@ -785,6 +802,12 @@ int LiveContainerMain(int argc, char *argv[]) {
         [lcSharedDefaults removeObjectForKey:@"LCLaunchExtensionBundleID"];
         if (selectedContainer) [lcSharedDefaults removeObjectForKey:@"LCLaunchExtensionContainerName"];
         if (launchUrl) [lcSharedDefaults removeObjectForKey:@"LCLaunchExtensionLaunchURL"];
+
+        if (!isLiveProcess && TDStartsTandemFor(selectedApp)) {
+            // Tandem: the link that comes with it opens the app inside, with the switch button
+            [lcUserDefaults setObject:selectedApp forKey:@"TDOpensInTandem"];
+            selectedApp = selectedContainer = launchUrl = nil;
+        }
     } while (0);
     
     NSString* lastLaunchDataUUID;

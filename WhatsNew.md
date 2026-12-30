@@ -3,6 +3,8 @@
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
 ## 4.0.11
+- An app opened by a shortcut opens inside Tandem, also when Tandem wasn't running. It took Tandem's place before, without the switch button.
+- The switch button comes back within a second if anything ever covers or hides it.
 - Tandem has its own icon: two screens, one behind the other.
 - Your apps can be renewed on mobile data too, with a shortcut that switches Airplane Mode on for a moment.
 - Shortcuts says what "Refresh All Apps" really did, not always that everything was refreshed.

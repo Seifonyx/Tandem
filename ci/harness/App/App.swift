@@ -46,6 +46,7 @@ final class Home: UIViewController {
     /// Those that had their card over them while they started.
     private var covered: Set<String> = []
     private var lostWhenAway: String?
+    private var isCoveredLater = false
     private var floating: DecoratedAppSceneViewController?
     private let state = UILabel()
 
@@ -70,6 +71,10 @@ final class Home: UIViewController {
             })
             stack.addArrangedSubview(button("Lose \(name) when away") { [weak self] in self?.lostWhenAway = name })
         }
+        // something of iOS that comes over everything a moment after Browser was opened
+        stack.addArrangedSubview(button("Cover later") { [weak self] in
+            self?.isCoveredLater = true
+        })
         view.addSubview(stack)
         NSLayoutConstraint.activate([
             stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
@@ -132,6 +137,13 @@ final class Home: UIViewController {
         addChild(app)
         open[name] = app
         opens[name, default: 0] += 1
+        if isCoveredLater, name == "Browser" {
+            isCoveredLater = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+                guard let window = self?.view.window else { return }
+                window.addSubview(UIView(frame: window.bounds))
+            }
+        }
         quit.remove(name)
         StageManager.shared.add(app, name: name, uuid: name)
     }
