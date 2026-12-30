@@ -30,6 +30,7 @@ with zipfile.ZipFile(path) as file:
     check("it waits for WireGuard", b"[Tandem] waited " in program)
     check("without Wi-Fi it waits for Airplane Mode", b"[Tandem] mobile: everything is ready, now it needs Airplane Mode" in program)
     check("it tries the phone's own address", b"[Tandem] directly, " in program and b"attemptPairVerify" in program)
+    check("a shortcut is told what really happened", b"Your apps are renewed. Airplane Mode can go off." in program)
     check("it tries on mobile data", b"[Tandem] without Wi-Fi: " in program and b"[Tandem] who answers, Wi-Fi " in program)
     check("an app is told the name of its shared storage", b"[Tandem] shared storage of " in program)
     print(f"SideStore {info.get('CFBundleShortVersionString')}, iOS {info.get('MinimumOSVersion')} and later, {len(names)} files, {len(program) // 1024} KB program")

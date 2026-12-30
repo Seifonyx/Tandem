@@ -9,7 +9,8 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - Keep changes to LiveContainer's files small, so its updates still merge. Tandem's own code has its own files.
 - Tandem's strings start with `td.`, its settings with `TD`. Plain words, no jargon.
 - Nothing is "fixed" until the owner has confirmed it on the phone. Whatever is changed logs proof (TandemLog).
-- LiveContainer's icon stays until the owner has described the one they want.
+- The icon is Tandem's own since 4.0.11 (the owner chose it on 30 December 2026): the dark one, also on a light Home Screen. `ci/icon/make.py` draws it into
+  `build/icon`; `dark.png` goes to `AppIcon1024.png`, `AppIconDark1024.png` and `screenshots/`, `tinted.png` to `AppIconDark1024 1.png`.
 - Everything is free: GitHub's standard Macs only.
 
 ## Full screen multitasking (LiveContainerSwiftUI/MultitaskSupport/Stage)

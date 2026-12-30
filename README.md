@@ -1,3 +1,5 @@
+<img width="96" height="96" src="./screenshots/AppIcon1024.png" alt="Tandem's icon">
+
 # Tandem
 
 Tandem opens several iPhone apps at once, each filling the screen, and switches between them without stopping any of them. Music keeps playing while another app is open.

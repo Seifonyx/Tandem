@@ -2,6 +2,11 @@
 
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
+## 4.0.11
+- Tandem has its own icon: two screens, one behind the other.
+- Your apps can be renewed on mobile data too, with a shortcut that switches Airplane Mode on for a moment.
+- Shortcuts says what "Refresh All Apps" really did, not always that everything was refreshed.
+
 ## 4.0.10
 - Tandem renews itself and your other apps on the iPhone, without a PC. "Refresh All Apps" in Shortcuts does it every day.
 - The warning that Tandem runs out knows about those renewals. It counted from the last install.

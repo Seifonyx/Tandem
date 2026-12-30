@@ -437,8 +437,12 @@ final class SharedPipelineContext"""),
     {
         if await TandemMobile.shared.takesOver
         {
-            do { try await TandemMobile.shared.step { try await self.refreshAllApps() } } catch { throw IntentError(error) }
-            return .result(dialog: "All apps have been refreshed.")
+            do
+            {
+                let text = try await TandemMobile.shared.step { try await self.refreshAllApps() }
+                return .result(dialog: "\\(text)")
+            }
+            catch { throw IntentError(error) }
         }
 """),
 ]

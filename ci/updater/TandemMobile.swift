@@ -152,7 +152,8 @@ final class TandemMobile: @unchecked Sendable
         }
     }
 
-    func step(_ work: @escaping @Sendable () async throws -> Void) async throws
+    /// Gives back what Shortcuts tells the person: only what really happened in this step.
+    func step(_ work: @escaping @Sendable () async throws -> Void) async throws -> String
     {
         let isOnline = TandemNetwork.isOnline
         let before: Stage? = self.lock.withLock {
@@ -166,7 +167,14 @@ final class TandemMobile: @unchecked Sendable
             }
             return .working
         }
-        guard let before else { debugLog("[Tandem] mobile: nothing to do in this step, online \(isOnline)"); return }
+        guard let before
+        else
+        {
+            debugLog("[Tandem] mobile: nothing to do in this step, online \(isOnline)")
+            return self.lock.withLock { self.stage == .done && self.fault == nil }
+                ? NSLocalizedString("Already renewed a few minutes ago.", comment: "")
+                : NSLocalizedString("Not renewed: there is no internet. Switch off Airplane Mode and try again.", comment: "")
+        }
         debugLog("[Tandem] mobile: a step begins at \(before.rawValue), online \(isOnline)")
         let start = Date()
         while Date().timeIntervalSince(start) < 24
@@ -175,16 +183,19 @@ final class TandemMobile: @unchecked Sendable
             switch now
             {
             case .waitsForAirplaneMode where before != .waitsForAirplaneMode || (TandemNetwork.isOnline && Date().timeIntervalSince(start) > 5):
-                debugLog("[Tandem] mobile: a step ends, ready for Airplane Mode"); return
+                debugLog("[Tandem] mobile: a step ends, ready for Airplane Mode")
+                return NSLocalizedString("Ready. Now Clash Mi and Airplane Mode on, then Refresh All Apps once more.", comment: "")
             case .airplaneModeMayEnd, .done:
                 debugLog("[Tandem] mobile: a step ends at \(now.rawValue)\(fault.map { ", failed: \($0.localizedDescription)" } ?? "")")
                 // a shortcut stops at an error: it must not stop while Airplane Mode is on
                 if let fault, before == .working, TandemNetwork.isOnline { throw fault }
-                return
+                if let fault { return String(format: NSLocalizedString("Not renewed: %@", comment: ""), fault.localizedDescription) }
+                return NSLocalizedString("Your apps are renewed. Airplane Mode can go off.", comment: "")
             default: try? await Task.sleep(nanoseconds: 300_000_000)
             }
         }
         debugLog("[Tandem] mobile: a step ends early, still \(self.lock.withLock { self.stage.rawValue })")
+        return NSLocalizedString("Not finished yet. Run Refresh All Apps once more.", comment: "")
     }
 
     private func end(_ fault: Error?)
