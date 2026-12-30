@@ -275,8 +275,8 @@ public func ensureMinimuxerReady() async throws {
     return result
 }
 
-/// Who answers at the installer's port, for the log: tells a VPN that doesn't loop back from an iOS that doesn't listen. No addresses in it.
-private actor TandemProbe {
+/// Who answers at the installer's port: tells a VPN that doesn't loop back from an iOS that doesn't listen. No addresses in the log.
+actor TandemProbe {
     static let shared = TandemProbe()
     private var last = Date.distantPast
 
@@ -293,7 +293,7 @@ private actor TandemProbe {
         debugLog("[Tandem] who answers, Wi-Fi \\(minimuxer.network.isWifiSatisfied ? "on" : "off"): \\(answers.joined(separator: ", "))")
     }
 
-    private static func own() -> [(String, String)] {
+    static func own() -> [(String, String)] {
         var found: [(String, String)] = [], first: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&first) == 0 else { return [] }
         defer { freeifaddrs(first) }
@@ -309,7 +309,8 @@ private actor TandemProbe {
         return found
     }
 
-    private static func knock(_ host: String, _ port: UInt16) async -> String {
+    /// "yes" when it also answers the installer's greeting: iOS can take a call and say nothing.
+    static func knock(_ host: String, _ port: UInt16) async -> String {
         await withCheckedContinuation { continuation in
             DispatchQueue.global().async {
                 let line = Darwin.socket(AF_INET, SOCK_STREAM, 0)
@@ -329,8 +330,17 @@ private actor TandemProbe {
                     var size = socklen_t(MemoryLayout<Int32>.size)
                     if poll(&wait, 1, 1500) > 0 { getsockopt(line, SOL_SOCKET, SO_ERROR, &code, &size) } else { code = ETIMEDOUT }
                 }
-                Darwin.close(line)
-                continuation.resume(returning: code == 0 ? "yes" : "no (\\(String(cString: strerror(code))))")
+                defer { Darwin.close(line) }
+                guard code == 0 else { return continuation.resume(returning: "no (\\(String(cString: strerror(code))))") }
+                let words = Data(#"{"message":{"plain":{"_0":{"request":{"_0":{"handshake":{"_0":{"hostOptions":{"attemptPairVerify":true},"wireProtocolVersion":19}}}}}}},"originatedBy":"host","sequenceNumber":0}"#.utf8)
+                let greeting = [UInt8]("RPPairing".utf8) + [UInt8(words.count >> 8), UInt8(words.count & 255)] + [UInt8](words)
+                var quiet: Int32 = 1
+                setsockopt(line, SOL_SOCKET, SO_NOSIGPIPE, &quiet, socklen_t(MemoryLayout<Int32>.size))
+                guard send(line, greeting, greeting.count, 0) == greeting.count else { return continuation.resume(returning: "hangs up") }
+                var wait = pollfd(fd: line, events: Int16(POLLIN), revents: 0)
+                guard poll(&wait, 1, 2000) > 0 else { return continuation.resume(returning: "silent") }
+                var answer = [UInt8](repeating: 0, count: 64)
+                continuation.resume(returning: recv(line, &answer, answer.count, 0) > 0 ? "yes" : "hangs up")
             }
         }
     }

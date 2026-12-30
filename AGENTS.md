@@ -195,6 +195,9 @@ Ask before deleting anything in the phone's container.
   (read from iLoader X's and BariStore's code, not yet seen on this phone). WireGuard stops in Airplane Mode, Clash Mi goes on: `ci/updater/clash-mi.yaml`.
   sing-box and Karing have taken the needed setting (`loopback_address`) out of their App Store versions. So: everything from Apple first, then Airplane Mode for
   the installing. "Refresh All Apps" comes back in between, so a shortcut can switch: refresh, Airplane Mode on, refresh, Airplane Mode off.
+  First try, 30 December 2026: with Clash Mi on for the internet part, the sign-in helpers (anisette) timed out one after another; it was reachable through
+  Clash Mi once the phone's networks changed (Airplane Mode, most likely). So Clash Mi is switched on only for the installing. On mobile data the phone's own
+  address took a call too: build 7 tries that in earnest (`isLetInDirectly`), which would need neither.
   The log says `[Tandem] mobile: ...` and `[Tandem] who answers, Wi-Fi off: ...`. Newer versions of apps wait for Wi-Fi.
 - `ALTAppGroups` in an app's Info.plist is how it finds the storage it shares with its widget (Setpoint). SideStore no longer writes it, build 4 does.
 - `planWarnings`: iOS itself says when Tandem runs out, 2 days and 12 hours before. A renewal doesn't change the profile inside Tandem, so from

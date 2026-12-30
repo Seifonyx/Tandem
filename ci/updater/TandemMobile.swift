@@ -56,14 +56,15 @@ final class TandemMobile: @unchecked Sendable
     func waitForAirplaneMode() async -> Bool
     {
         if await self.isLetIn() { self.go(to: .installing); return true }
+        if await self.isLetInDirectly() { self.go(to: .installing); return true }
         debugLog("[Tandem] mobile: everything is ready, now it needs Airplane Mode")
         self.go(to: .waitsForAirplaneMode)
         self.remindLater()
         await TandemHint.shared.show(NSLocalizedString("Now Airplane Mode", comment: ""),
-            NSLocalizedString("Switch on Airplane Mode in Control Center. It goes on by itself then. The VPN has to be Clash Mi: WireGuard stops in Airplane Mode.", comment: ""))
+            NSLocalizedString("First switch on Clash Mi, because WireGuard stops in Airplane Mode. Then switch on Airplane Mode in Control Center and come back here. It goes on by itself then.", comment: ""))
         let start = Date()
         var isIn = false
-        while !isIn, !Task.isCancelled, Date().timeIntervalSince(start) < 180
+        while !isIn, !Task.isCancelled, Date().timeIntervalSince(start) < 300
         {
             try? await Task.sleep(nanoseconds: 700_000_000)
             isIn = await self.isLetIn()
@@ -98,6 +99,28 @@ final class TandemMobile: @unchecked Sendable
         return false
     }
 
+    /// Without a VPN: the phone's own addresses. On mobile data they were seen to take a call (30 December 2026), so it is tried in earnest.
+    private func isLetInDirectly() async -> Bool
+    {
+        let port = remotePairingPortCache
+        for (name, address) in [("lo0", "127.0.0.1")] + TandemProbe.own() where !name.hasPrefix("pdp_ip")
+        {
+            let answer = await TandemProbe.knock(address, port)
+            debugLog("[Tandem] directly, \(name): \(answer)")
+            guard answer == "yes" else { continue }
+            minimuxer.gateway.setDeviceEndpointIp(address)
+            do
+            {
+                _ = try await minimuxer.gateway.fetchUDID()
+                debugLog("[Tandem] directly, \(name): let in")
+                return true
+            }
+            catch { debugLog("[Tandem] directly, \(name): not let in, \(error)") }
+        }
+        minimuxer.gateway.setDeviceEndpointIp("10.7.0.1")
+        return false
+    }
+
     /// Nobody is looking when a shortcut runs at night. iOS shows this one even when Tandem was paused by then.
     private func remindLater()
     {
@@ -106,7 +129,7 @@ final class TandemMobile: @unchecked Sendable
         content.body = NSLocalizedString("Open Tandem on Wi-Fi and refresh, or use the shortcut for mobile data.", comment: "")
         content.sound = .default
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.notification, content: content,
-            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 175, repeats: false)))
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 290, repeats: false)))
     }
 
     // MARK: Shortcuts
