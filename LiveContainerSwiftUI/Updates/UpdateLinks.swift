@@ -72,8 +72,8 @@ enum UpdateLinks {
             app.appInfo.updateOrigin = UpdateOrigin(project: project, version: version, testBuilds: testBuilds).stored
         } else {
             guard let url = SiteRules.address(link) else { throw "td.links.notALink".loc }
-            guard let (source, _) = try? await AltStoreSourceLoader.load(from: url) else { throw "td.links.notASource".loc }
-            let own = source.apps.filter { $0.bundleIdentifier == app.bundleIdentifier }
+            guard let source = try? await SourceList.load(url) else { throw "td.links.notASource".loc }
+            let own = source.apps.filter { $0.bundleID == app.bundleIdentifier }
             guard own.count == 1 else { throw String(format: "td.links.nothing %@".loc, app.displayName) }
             app.appInfo.updateOrigin = UpdateOrigin(source: url.absoluteString, name: own[0].name, version: app.version).stored
         }

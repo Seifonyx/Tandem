@@ -21,6 +21,8 @@ final class BackupManager: ObservableObject {
         /// Finished, and not yet put anywhere.
         case made(URL, Int64)
         case opened(BackupAbout)
+        /// Read from end to end and whole, with this many sign-ins.
+        case tested(BackupAbout, Int)
         case restored(String)
         case failed(String)
     }
@@ -122,6 +124,25 @@ final class BackupManager: ObservableObject {
                 return (file, head, seal, try BackupFile.open(file, seal: seal).1)
             }
             step = chosen.map { .opened($0.about) } ?? .idle
+        }
+    }
+
+    /// Everything restoring reads, and nothing is written.
+    func test(_ file: URL, _ password: String) {
+        start("td.backup.testing".loc) { [self] in
+            // iOS's copy of the file that was picked
+            defer { try? FileManager.default.removeItem(at: file) }
+            let report = progress("td.backup.testing".loc), began = Date()
+            let (about, count, signIns) = try await Self.apart { () -> (BackupAbout, Int, Int) in
+                let handle = try FileHandle(forReadingFrom: file)
+                defer { try? handle.close() }
+                let seal = try BackupLock.seal(password, BackupReader.head(of: handle))
+                let found = try BackupFile.check(file, seal: seal, report: report)
+                guard let secrets = try PropertyListSerialization.propertyList(from: found.secrets, format: nil) as? [String: Any] else { throw BackupProblem.broken }
+                return (found.about, found.count, (secrets["signIns"] as? [[String: Any]])?.count ?? 0)
+            }
+            Self.log("tested the one of \(about.made): whole, \(about.apps.count) apps, \(count) of \(about.files) files and folders, \(signIns) sign-ins, \(about.bytes / 1024 / 1024) MB, in \(Int(Date().timeIntervalSince(began))) s")
+            step = .tested(about, signIns)
         }
     }
 
@@ -306,7 +327,7 @@ final class BackupManager: ObservableObject {
 
     /// What the person chose. Nothing that belongs to this one phone or installation: no certificate, team or bookmarks.
     private static let kept = ["LCMultitaskMode", "LCLaunchInMultitaskMode", "LCLaunchMultitaskMaximized", "LCMultitaskBottomWindowBar", "LCMaxOneAppOnStage", "LCAutoEndPiP",
-                               "LCHideCollapsedDock", "LCDockWidth", "LCAppSortType", "LCCustomSortOrder", "LCFrameShortcutIcons", "LCStrictHiding", "LCRedirectURLToHost",
+                               "LCHideCollapsedDock", "LCDockWidth", "LCAppGridOrder", "LCHiddenAppGridOrder", "LCIconColumns", "LCTabOrder", "LCHiddenTabs", "LCStartupTab", "LCFrameShortcutIcons", "LCStrictHiding", "LCRedirectURLToHost",
                                "LCRestartTerminatedApp", "LCSkipTerminatedScreen", "LCSwitchAppWithoutAsking", "LCOpenWebPageWithoutAsking", "LCKeepSelectedWhenQuit",
                                "LCAltStoreSourceURLs", "darkModeIcon", "dynamicColors", "TDHandleFraction", "TDHandleOnRight", "TDUpdateAutomatically", "TDHomeScreenApps",
                                "TDExtensionsOff", "TDAdList", "TDNotInWidgets", "TDWebsiteToHomeScreen", "TDRestingApps", remindKey]

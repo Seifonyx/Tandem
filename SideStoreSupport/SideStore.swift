@@ -75,10 +75,14 @@ class RefreshHandler: NSObject, RefreshServer {
     var sideStorePid: Int32 = 0
     var client: RefreshClient? = nil
     var ext: NSExtension? = nil
+    // Tandem: how often it was asked to refresh
+    var asked = 0
     
     static var shared = RefreshHandler()
     
     func startRefresh(identifier: String, mangledName: String) async throws {
+        asked += 1
+        let now = asked
         if sideStorePid <= 0 || getpgid(sideStorePid) <= 0, let c {
             c.resume(throwing: NSError(domain: "SideStore", code: 1, userInfo: [NSLocalizedDescriptionKey: "Built-in SideStore quit unexpectedly"]))
             self.c = nil
@@ -156,6 +160,15 @@ class RefreshHandler: NSObject, RefreshServer {
         
         try await withUnsafeThrowingContinuation { c in
             self.c = c
+        }
+        
+
+        if let ext {
+            // kill sidestore so it won't stay in the background #1821
+            // Tandem: not after 5s. On mobile data a refresh comes back when it is ready for Airplane Mode and is asked to go on (TandemMobile.swift)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 600) {
+                if self.asked == now { ext._kill(9) }
+            }
         }
         
     }

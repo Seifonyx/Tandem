@@ -16,7 +16,7 @@ struct BackupView: View {
     @State private var newPassword: String?
     @State private var problem: String?
 
-    private struct Picked: Identifiable { let file: URL; var id: URL { file } }
+    private struct Picked: Identifiable { let file: URL; var isTest = false; var id: URL { file } }
 
     var body: some View {
         List {
@@ -25,6 +25,7 @@ struct BackupView: View {
             case .working(let title, let part): working(title, part)
             case .made(_, let size): made(size)
             case .opened(let about): opened(about)
+            case .tested(let about, let signIns): tested(about, signIns)
             case .restored(let text): restored(text)
             case .failed(let text): failed(text)
             }
@@ -46,7 +47,11 @@ struct BackupView: View {
         } message: {
             Text(problem ?? "")
         }
-        .sheet(item: $picked) { picked in BackupPasswordView(isNew: false) { manager.open(picked.file, $0) } }
+        .sheet(item: $picked) { picked in
+            BackupPasswordView(isNew: false, title: picked.isTest ? "td.backup.test".loc : "td.backup.restore".loc) {
+                if picked.isTest { manager.test(picked.file, $0) } else { manager.open(picked.file, $0) }
+            }
+        }
     }
 
     private var isStuck: Bool {
@@ -121,6 +126,11 @@ struct BackupView: View {
             }
         }
         Section {
+            Button { manager.choose { picked = Picked(file: $0, isTest: true) } } label: { Label("td.backup.test".loc, systemImage: "checkmark.shield") }
+        } footer: {
+            Text("td.backup.test.about".loc)
+        }
+        Section {
             Button { manager.choose { picked = Picked(file: $0) } } label: { Label("td.backup.restore".loc, systemImage: "arrow.counterclockwise") }
         } footer: {
             Text("td.backup.restore.about".loc)
@@ -159,6 +169,22 @@ struct BackupView: View {
         } footer: {
             Text("td.backup.restore.warning".loc)
         }
+        apps(about)
+    }
+
+    @ViewBuilder private func tested(_ about: BackupAbout, _ signIns: Int) -> some View {
+        Section {
+            Label("td.backup.tested".loc, systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(.green)
+            Button("lc.common.ok".loc) { manager.close() }
+        } header: {
+            Text(String(format: "td.backup.from %@ %@".loc, about.made.formatted(date: .abbreviated, time: .shortened), ByteCountFormatter.string(fromByteCount: about.bytes, countStyle: .file)))
+        } footer: {
+            Text(String(format: "td.backup.tested.about %@ %@".loc, String(about.apps.count), String(signIns)))
+        }
+        apps(about)
+    }
+
+    private func apps(_ about: BackupAbout) -> some View {
         Section {
             ForEach(Array(about.apps.enumerated()), id: \.offset) { _, app in
                 HStack {
@@ -215,7 +241,7 @@ private struct BackupPasswordView: View {
                     Text("td.backup.password.differ".loc).foregroundStyle(.orange)
                 }
             }
-            .navigationTitle(isNew ? title : "td.backup.restore".loc)
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("lc.common.cancel".loc) { dismiss() } }

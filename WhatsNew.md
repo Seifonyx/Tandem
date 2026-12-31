@@ -2,7 +2,11 @@
 
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
-## 4.2.1
+## 4.3.0
+- Your apps are a grid of icons, like on the Home Screen. Tap to open, hold for everything else. The grid button above lets you move them, and Settings has the number of columns. From LiveContainer.
+- You choose which pages are at the bottom, in which order, and which one Tandem starts on. From LiveContainer.
+- Tandem says when WireGuard is off, before a renewal or an update fails because of it. Tap Update, switch WireGuard on and come back: the update goes on by itself.
+- Test a backup: Settings, Backup. All of it is read, as for restoring, and you see what is in it. Nothing on the iPhone changes.
 - Update waits for a newer updater that is still on its way, instead of opening the old one.
 - Looking for updates goes on when you change the page or leave Tandem for a moment.
 

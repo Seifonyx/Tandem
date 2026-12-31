@@ -27,22 +27,31 @@ enum BackupFile {
         }
         try writer.finish()
 
-        let (reader, again) = try open(place, seal: seal)
-        guard again == about else { throw BackupProblem.broken }
-        done = 0
-        var count = 0
+        let again = try check(place, seal: seal) { report(0.75 + 0.25 * $0) }
+        guard again.about == about, !isWhole || again.count == entries.count else { throw BackupProblem.broken }
+    }
+
+    /// Reads all of it and changes nothing: how many files and folders are in it, and what is beside them.
+    static func check(_ file: URL, seal: BackupSeal, report: (Double) -> Void) throws -> (about: BackupAbout, count: Int, secrets: Data) {
+        let (reader, about) = try open(file, seal: seal)
+        let bytes = Double(max(about.bytes, 1))
+        var done: Int64 = 0, count = 0, secrets = Data()
         while true {
             try Task.checkCancellation()
             let entry = try reader.next()
             if entry.kind == .end { break }
+            if entry.kind == .secrets, entry.size < 1 << 28 {
+                secrets = try reader.take(Int(entry.size))
+                continue
+            }
             if ![.about, .secrets].contains(entry.kind) { count += 1 }
             guard entry.size > 0 else { continue }
             try reader.body(entry) { _ in }
             guard entry.kind == .file else { continue }
             done += entry.size
-            report(0.75 + 0.25 * Double(done) / bytes)
+            report(Double(done) / bytes)
         }
-        guard !isWhole || count == entries.count else { throw BackupProblem.broken }
+        return (about, count, secrets)
     }
 
     /// The reader is behind the first entry then, which says what the backup is.

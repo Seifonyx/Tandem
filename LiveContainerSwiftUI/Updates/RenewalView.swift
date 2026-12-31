@@ -11,10 +11,17 @@ import SwiftUI
 final class RenewalStatus: ObservableObject {
     static let shared = RenewalStatus()
     @Published private(set) var state: Renewal.State?
+    /// The next renewal needs it.
+    @Published private(set) var isLinkOff = false
     private init() { look() }
 
     /// Each time Tandem comes on screen: a renewal by Shortcuts happens while nobody looks.
     func look() {
+        let isOff = UserDefaults.sideStoreExist() && PhoneLink.isOff
+        if isOff != isLinkOff {
+            isLinkOff = isOff
+            TandemLog.write("updater: WireGuard is \(isOff ? "off" : "on")")
+        }
         let folder = LCSharedUtils.appGroupPath()?.appendingPathComponent("TandemUpdater")
         let read = { (name: String) in folder.flatMap { try? Data(contentsOf: $0.appendingPathComponent(name)) } }
         let profile = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision").flatMap { try? Data(contentsOf: $0) }
@@ -54,6 +61,18 @@ struct RenewalRow: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal)
             .padding(.top, 8)
+            if status.isLinkOff {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
+                    Text("td.renewal.link".loc)
+                    Spacer(minLength: 8)
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal)
+                .padding(.top, 4)
+            }
         }
     }
 

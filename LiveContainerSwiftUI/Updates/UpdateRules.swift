@@ -19,6 +19,53 @@ struct UpdateEntry: Equatable {
     var files: [String: URL] = [:]
 }
 
+/// A source of apps as AltStore reads it. LiveContainer's own reader is in its Sources add-on since 3.8.18, which can be switched off.
+struct SourceList {
+    var name: String
+    /// The newest version of each app. One that can't be read is left out and spoils none of the others.
+    var apps: [UpdateEntry]
+
+    private struct Loose<Value: Decodable>: Decodable {
+        var value: Value?
+        init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
+    }
+    private struct File: Decodable {
+        var name: String?
+        var apps: [Loose<App>]?
+    }
+    private struct App: Decodable {
+        var name: String
+        var bundleIdentifier: String
+        var versions: [Loose<Version>]?
+        // old sources have only the newest, without a list
+        var version: String?
+        var downloadURL: String?
+    }
+    private struct Version: Decodable {
+        var version: String
+        var downloadURL: String
+    }
+
+    init?(_ data: Data, from source: URL) {
+        guard let file = try? JSONDecoder().decode(File.self, from: data), let name = file.name else { return nil }
+        self.name = name
+        apps = (file.apps ?? []).compactMap(\.value).compactMap { app in
+            let old = app.version.flatMap { version in app.downloadURL.map { Version(version: version, downloadURL: $0) } }
+            // the newest stands first
+            for version in (app.versions ?? []).compactMap(\.value) + [old].compactMap({ $0 }) {
+                guard let url = Self.link(version.downloadURL, in: source) else { continue }
+                return UpdateEntry(source: source.absoluteString, sourceName: name, name: app.name, bundleID: app.bundleIdentifier, version: version.version, url: url)
+            }
+            return nil
+        }
+    }
+
+    private static func link(_ text: String, in source: URL) -> URL? {
+        guard !text.isEmpty, let url = URL(string: text) else { return nil }
+        return url.scheme != nil ? url : URL(string: text, relativeTo: source)?.absoluteURL
+    }
+}
+
 /// Where an installed app came from. The version is the source's own: the one inside the app can differ from it.
 struct UpdateOrigin: Equatable {
     var source: String

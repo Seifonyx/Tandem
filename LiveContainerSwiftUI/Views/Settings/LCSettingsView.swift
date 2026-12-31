@@ -52,7 +52,7 @@ struct LCSettingsView: View {
     @AppStorage("LCOpenWebPageWithoutAsking") var silentOpenWebPage = false
     @AppStorage("LCDontSignApp", store: LCUtils.appGroupUserDefault) var dontSignApp = false
     @AppStorage("LCStrictHiding", store: LCUtils.appGroupUserDefault) var strictHiding = false
-    @AppStorage("dynamicColors", store: LCUtils.appGroupUserDefault) var dynamicColors = true
+    @AppStorage("LCIconColumns", store: LCUtils.appGroupUserDefault) private var iconColumns = LCAppGridLayout.defaultColumns
     @AppStorage("darkModeIcon", store: LCUtils.appGroupUserDefault) var darkModeIcon = false
     
     @AppStorage("LCSideJITServerAddress", store: LCUtils.appGroupUserDefault) var sideJITServerAddress : String = ""
@@ -61,7 +61,7 @@ struct LCSettingsView: View {
     
     @State var store : Store = .Unknown
     
-    @AppStorage("LCLoadTweaksToSelf") var injectToLCItelf = false
+    @AppStorage("LCLoadTweaksToSelfv2") var injectToLCItelf = false
     @AppStorage("LCIgnoreJITOnLaunch") var ignoreJITOnLaunch = false
     @AppStorage("LCSelected32BitEmulator", store: LCUtils.appGroupUserDefault) var selected32BitEmulator : String = ""
     @AppStorage("LCKeepSelectedWhenQuit") var keepSelectedWhenQuit = false
@@ -122,7 +122,7 @@ struct LCSettingsView: View {
                         Text("lc.settings.jitLessDesc".loc)
                     }
                 }
-                if (store != .Unknown && store != .ADP) || LCUtils.isAppGroupAltStoreLike() {
+                if LCSharedUtils.appGroupID() != nil {
                     Section{
                         NavigationLink {
                             LCMultiLCManagementView()
@@ -200,6 +200,12 @@ struct LCSettingsView: View {
                     } label: {
                         Text("lc.settings.selected32BitEmulator".loc)
                     }
+                    
+
+                    NavigationLink("lc.addOns.title".loc) {
+                        LCAddOnsView()
+                    }
+                    
                 }
                 
                 Section {
@@ -219,9 +225,11 @@ struct LCSettingsView: View {
                 }
                 
                 Section{
-                    Toggle(isOn: $dynamicColors) {
-                        Text("lc.settings.dynamicColors".loc)
+                    NavigationLink("lc.addOns.tabs".loc) {
+                        LCTabManagementView()
                     }
+                    Stepper("lc.settings.iconColumns %lld".localizeWithFormat(iconColumns), value: $iconColumns, in: 3...(SharedModel.isPhone ? 6 : 10))
+
                     if #available(iOS 18.0, *) {
                         Toggle(isOn: $darkModeIcon) {
                             Text("lc.settings.darkModeIcon".loc)
@@ -230,8 +238,6 @@ struct LCSettingsView: View {
                     
                 } header: {
                     Text("lc.settings.interface".loc)
-                } footer: {
-                    Text("lc.settings.dynamicColors.desc".loc)
                 }
                 Section{
                     Toggle(isOn: $frameShortIcon) {
@@ -463,15 +469,15 @@ struct LCSettingsView: View {
         .navigationViewStyle(StackNavigationViewStyle())
         .onAppear() {
             if !isViewAppeared {
-                guard sharedModel.selectedTab == .settings, let link = sharedModel.deepLink else { return }
-                sharedModel.deepLink = nil
+                guard sharedModel.selectedTab == "settings", let link = sharedModel.settingsDeepLink else { return }
+                sharedModel.settingsDeepLink = nil
                 handleURL(url: link)
                 isViewAppeared = true
             }
         }
-        .onChange(of: sharedModel.deepLink) { link in
-            guard sharedModel.selectedTab == .settings, let link else { return }
-            sharedModel.deepLink = nil
+        .onChange(of: sharedModel.settingsDeepLink) { link in
+            guard sharedModel.selectedTab == "settings", let link else { return }
+            sharedModel.settingsDeepLink = nil
             handleURL(url: link)
         }
     }

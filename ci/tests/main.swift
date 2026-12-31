@@ -150,6 +150,19 @@ check("the origin survives being stored", UpdateOrigin(origin.stored) == origin 
 
 // updates: Tandem itself
 let tandem = entry("4.0.1", name: "Tandem", id: "com.kdt.livecontainer")
+let sourceRead = SourceList(Data(#"""
+{"name": "A source", "apps": [
+ {"name": "One", "bundleIdentifier": "a.one", "versions": [{"version": "3", "downloadURL": "https://x.y/3.ipa"}, {"version": "2", "downloadURL": "https://x.y/2.ipa"}]},
+ {"name": "Two", "bundleIdentifier": "a.two", "version": "1.5", "downloadURL": "two.ipa"},
+ {"name": "Three", "bundleIdentifier": "a.three", "versions": [{"version": "9"}, {"version": "8", "downloadURL": "https://x.y/8.ipa"}], "size": "odd"},
+ {"name": 4, "bundleIdentifier": "a.four"}, {"name": "Five", "bundleIdentifier": "a.five"}]}
+"""#.utf8), from: web("https://x.y/list/apps.json"))
+check("a source is read, the newest version of each app", sourceRead?.apps.map(\.version) == ["3", "1.5", "8"] && sourceRead?.name == "A source")
+check("a link in it may be short", sourceRead?.apps[1].url == web("https://x.y/list/two.ipa"))
+check("a page that is no source isn't one", SourceList(Data("<html>".utf8), from: web("https://x.y")) == nil && SourceList(Data("{}".utf8), from: web("https://x.y")) == nil)
+if let own = try? Data(contentsOf: URL(fileURLWithPath: "altstore.json")), let list = SourceList(own, from: web("https://x.y/altstore.json")) {
+    check("Tandem is found in its own source", UpdateRules.own("4.0.0", in: list.apps) != nil)
+}
 check("a newer Tandem is noticed", UpdateRules.own("4.0.0", in: [entry("9.0"), tandem]) == tandem)
 check("this Tandem is not", UpdateRules.own("4.0.1", in: [tandem]) == nil && UpdateRules.own("4.1", in: [tandem]) == nil)
 check("another app never counts as Tandem", UpdateRules.own("4.0.0", in: [entry("9.0")]) == nil)
@@ -664,6 +677,13 @@ do {
     try file.close()
     check("nothing is written through a link", fault(try Data(contentsOf: evil)) == .unsafe("home/Tweaks/way/out.txt") && !isAt("out.txt"))
 } catch { check("the backup with a link: \(error)", false) }
+
+// MARK: the connection to the phone itself
+
+check("WireGuard on with Wi-Fi: nothing is said", !PhoneLink.isOff([("en0", "192.168.1.9"), ("utun4", "10.7.0.10")]))
+check("WireGuard off with Wi-Fi is noticed", PhoneLink.isOff([("lo0", "127.0.0.1"), ("en0", "192.168.1.9")]))
+check("another VPN isn't it", PhoneLink.isOff([("en0", "10.7.0.4"), ("utun3", "10.8.0.2")]))
+check("without Wi-Fi it isn't asked for", !PhoneLink.isOff([("pdp_ip0", "10.1.2.3")]) && !PhoneLink.isOff([("en2", "169.254.7.7")]))
 
 print("rules checks: \(checks - wrong.count) of \(checks) right -- \(wrong.isEmpty ? "PASS" : "FAIL")")
 wrong.forEach { print("  wrong: \($0)") }

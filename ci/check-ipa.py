@@ -69,6 +69,8 @@ with tempfile.TemporaryDirectory() as tmp:
             print("ZSign in the app:", found)  # Vesper's updater looks for it; upstream has moved to another signer
             continue
         check("%s is in the app" % framework, found)
+    # LiveContainer looks for it by this name at the start; without it the Sources page is gone
+    check("the Sources page is in the app", os.path.exists(os.path.join(app, "Frameworks", "LCSourceManagerAddOn.dylib")))
     shared = open(os.path.join(app, "Frameworks", "LiveContainerShared.framework", "LiveContainerShared"), "rb").read()
     check("open apps let iOS pause them with a file locked", b"io.github.seifonyx.tandem.guard" in shared and b"can-suspend-locked" in shared)
     updater = os.path.join(app, "Frameworks", "SideStoreApp.framework")

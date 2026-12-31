@@ -25,6 +25,7 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
                 TandemLog.write("updates: \(name) was closed in the middle of an update, the old version is back")
             }
         }
+        DataManager.shared.model.selectStartupTab()
         let fm = FileManager()
         var tempApps: [LCAppModel] = []
         var tempArm32EmuApps: [LCAppModel] = []
@@ -79,9 +80,10 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
             NSLog("[LC] error:\(error)")
         }
         
-        DataManager.shared.model.apps = tempApps
-        DataManager.shared.model.arm32EmuApps = tempArm32EmuApps
-        DataManager.shared.model.hiddenApps = tempHiddenApps
+        let model = DataManager.shared.model
+        model.apps = model.gridOrder(hidden: false).restore(tempApps, id: \.gridIdentifier)
+        model.arm32EmuApps = tempArm32EmuApps
+        model.hiddenApps = model.gridOrder(hidden: true).restore(tempHiddenApps, id: \.gridIdentifier)
         if let tempURLSchemes {
             UserDefaults.lcShared().set(Array(tempURLSchemes), forKey: "LCGuestURLSchemes")
         }
@@ -115,7 +117,9 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
                     continue
                 }
                 let folderName = tweakDir.hasSuffix(".disabled") ? String(tweakDir.dropLast(".disabled".count)) : tweakDir
-                tempTweakFolderNames.append(folderName)
+                if folderName.caseInsensitiveCompare(LCAddOn.folderName) != .orderedSame {
+                    tempTweakFolderNames.append(folderName)
+                }
             }
         } catch {
             NSLog("[LC] error:\(error)")
@@ -130,7 +134,6 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
             LCTabView()
                 .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 .environmentObject(DataManager.shared.model)
-                .environmentObject(LCAppSortManager.shared)
         }
         
         if UIApplication.shared.supportsMultipleScenes, #available(iOS 16.1, *) {

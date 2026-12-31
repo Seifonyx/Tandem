@@ -21,6 +21,7 @@ final class UpdateManager: ObservableObject {
         var id: String { app.appInfo.relativeBundlePath }
     }
 
+    @Published private(set) var waitsForLink: (UpdateEntry, Date)?
     @Published private(set) var updates: [Update] = []
     @Published private(set) var installing: String?
     /// A newer Tandem. Only the store that installed Tandem can replace it.
@@ -163,13 +164,7 @@ final class UpdateManager: ObservableObject {
 
     private func entries(in url: URL) async -> [UpdateEntry]? {
         do {
-            let (source, _) = try await AltStoreSourceLoader.load(from: url)
-            return source.apps.compactMap { app in
-                app.latestVersion.map {
-                    UpdateEntry(source: url.absoluteString, sourceName: source.name, name: app.name, bundleID: app.bundleIdentifier,
-                                version: $0.version, url: $0.downloadURL)
-                }
-            }
+            return try await SourceList.load(url).apps
         } catch {
             log("source \(url.host ?? "?") could not be read: \(error.localizedDescription)")
             return nil
@@ -262,6 +257,7 @@ final class UpdateManager: ObservableObject {
 
     /// The updater inside Tandem installs it (ci/updater/TandemAsk.swift), and AltStore only when there is none. False when that didn't open.
     func updateTandem(_ entry: UpdateEntry) async -> Bool {
+        waitsForLink = nil
         await UpdaterCopy.finish()
         if UserDefaults.sideStoreExist(), let group = LCSharedUtils.appGroupPath(), Self.ask(in: group) {
             log("Tandem \(entry.version) handed to its own updater")
@@ -274,6 +270,21 @@ final class UpdateManager: ObservableObject {
         let isOpened = await UIApplication.shared.open(link)
         log("Tandem \(entry.version) handed to the store: \(isOpened)")
         return isOpened
+    }
+
+    /// Update was tapped, and the connection it needs is off. It goes on when Tandem is on screen again with the connection on.
+    func waitForLink(_ entry: UpdateEntry) {
+        waitsForLink = (entry, Date())
+        log("Tandem \(entry.version) waits for WireGuard, which is off")
+    }
+
+    func lookForLink() {
+        guard let (entry, since) = waitsForLink else { return }
+        guard Date().timeIntervalSince(since) < 900 else { return waitsForLink = nil }
+        guard !PhoneLink.isOff, installing == nil else { return }
+        waitsForLink = nil
+        log("WireGuard is on now")
+        Task { _ = await updateTandem(entry) }
     }
 
     /// The person tapped Update, so the updater needn't ask again. It counts for two minutes.
@@ -367,14 +378,16 @@ struct UpdatesSection: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(String(format: "td.updates.tandem %@".loc, entry.version)).lineLimit(1)
-                Text("td.updates.tandem.about".loc)
+                Text(manager.waitsForLink == nil ? "td.updates.tandem.about".loc : "td.updates.tandem.link".loc)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(manager.waitsForLink == nil ? Color.secondary : Color.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
             if isHandingOver { ProgressView() }
             Button("td.updates.update".loc) {
+                // a second tap goes on without it
+                if manager.waitsForLink == nil, UserDefaults.sideStoreExist(), PhoneLink.isOff { return manager.waitForLink(entry) }
                 isHandingOver = true
                 Task {
                     if !(await manager.updateTandem(entry)) { onProblem("td.updates.tandem.noStore".loc) }
@@ -441,5 +454,14 @@ struct UpdatesSection: View {
         .contextMenu {
             Button("td.updates.ignore".loc, systemImage: "bell.slash") { manager.ignore(update) }
         }
+    }
+}
+
+extension SourceList {
+    static func load(_ source: URL) async throws -> SourceList {
+        let (data, response) = try await URLSession.shared.data(from: source)
+        if let status = (response as? HTTPURLResponse)?.statusCode, !(200...299).contains(status) { throw URLError(.badServerResponse, userInfo: [NSLocalizedDescriptionKey: "HTTP \(status)"]) }
+        guard let list = SourceList(data, from: source) else { throw URLError(.cannotParseResponse) }
+        return list
     }
 }

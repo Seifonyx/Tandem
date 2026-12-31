@@ -78,6 +78,14 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - LiveContainer dropped the ZSign signer after 3.8.0. Vesper signs its own updates with it, so in Tandem its one-tap
   restart after an update goes back to the list instead, where opening it signs it.
 
+- The apps are LiveContainer's UIKit grid since 4.3 (`LCAppListViewController`, `LCAppGrid`). Tandem's parts in it: `AboveApps.swift` holds `UpdatesSection` in
+  a view above the grid and tells the layout its height, `WebsiteInstall.swift` is the + for websites. The hooks in LiveContainer's files are a line or two each.
+- The Sources page is `LCSourceManagerAddOn.dylib`, a library of its own: nothing of Tandem can be used in it, and it hands an app's origin over as a dictionary.
+  So the updates read a source with `SourceList` (`UpdateRules.swift`), not with LiveContainer's reader.
+- `PhoneLink.swift`: whether WireGuard is on, read from the phone's own addresses (10.7.0.x). Only asked with Wi-Fi: without it the updater goes through Clash Mi.
+- LiveContainer ends the updater 5 seconds after a refresh came back. On mobile data that is the moment it waits for Airplane Mode, so `SideStore.swift` waits
+  10 minutes and until nobody asked again.
+
 ## Backup (LiveContainerSwiftUI/Backup)
 - `BackupFormat.swift`: the file (a head, then pieces of 1 MB, each packed and locked). `BackupFiles.swift`: which files, and the exchange.
   Both Foundation only, tried in ci/tests. `BackupLock.swift`: PBKDF2 and AES-GCM. `BackupSignIns.swift`: the apps' keychain entries.
@@ -88,6 +96,7 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - Those can't ask for the password, so a key made from it is in the keychain (`BackupKey`). They share its salt, so every file has 16 bytes of its `own` in the head
   (version 2): without them two files would be locked with the same key and numbers, which breaks AES-GCM. Never take that out.
 - What an app itself marked as not for iOS's backups stays out too (`isLeftOut`). On the owner's phone all apps and their data were about 2 GB on 31 December 2026.
+- `BackupManager.test` reads a backup like restoring does and writes nothing. The log says `tested the one of ...: whole, 7 apps, ...`.
 - Never in it: `Documents/SideStore` (the sign-in at Apple, the key to the phone's installer) and Tandem's certificate. The password is nowhere.
 - Open apps are closed first (`StageManager.closeAll`), and none opens while `BackupManager.isBusy`. A new backup is read once from end to end.
 - Restoring unpacks everything into `Documents/.tandem-restore` first and then exchanges app by app; `BackupManager.cleanUp` at every start takes
