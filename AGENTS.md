@@ -241,7 +241,8 @@ Ask before deleting anything in the phone's container.
   at the first tap (build 3). At 16:50 Shortcuts renewed Tandem and Setpoint by itself (the updater had been opened 7 minutes before).
   Installing a newer Tandem: 4.0.11 on mobile data at 19:08, 4.0.12 on Wi-Fi at 20:59, both on 30 December 2026.
   4.1.1 on 31 December 2026 at 1:11 AM by the updater itself, no PC: updater 12 fetched, started 1:11:31, Tandem open again 1:12:17.
-  The Update button of 4.1.1 is first used by the version after it. Not yet: a renewal by Shortcuts long after Tandem was closed (the 7:00 run).
+  The Update button of 4.1.1 is first used by the version after it. The daily run by Shortcuts, 5.5 hours after Tandem was last used: 31 December 2026,
+  7:00, on Wi-Fi, 10 seconds in all, Tandem with its parts and Setpoint (log and the phone's own profiles).
 - GitHub shows a new `updater.json` up to 5 minutes late: an updater offered just before Tandem is opened isn't seen until it is opened again.
 - The PC's own signing tool: SideSign's CLI in Ubuntu, `~/updater/SideSign`, built with a stand-in for its emulator (`~/updater/AnisetteKit`).
 - SideStore takes no contributions written by an AI: never open a pull request there.
