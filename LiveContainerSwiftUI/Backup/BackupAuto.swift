@@ -71,7 +71,8 @@ final class BackupAuto: ObservableObject {
     func turnOn(_ password: String, _ folder: URL) async throws {
         let bookmark = try Self.bookmark(folder)
         let key = try await BackupManager.apart { try BackupLock.newKey(password) }
-        await stop()
+        // also one that is finished and waits for its folder: it opens with the password before this one
+        await forgetCopies()
         guard BackupKeyStore.save(key) else { throw "td.backup.auto.noKey".loc }
         use(folder, bookmark)
         isOn = true
@@ -163,7 +164,12 @@ final class BackupAuto: ObservableObject {
 
     func forgetCopies() async {
         await stop()
+        await Self.clear()
+    }
+
+    private static func clear() async {
         let work = Self.work
+        UserDefaults.standard.removeObject(forKey: copiesKey)
         try? await BackupManager.apart { try? FileManager.default.removeItem(at: work) }
     }
 
@@ -202,7 +208,10 @@ final class BackupAuto: ObservableObject {
         guard let key = BackupKeyStore.read() else { throw Trouble.key }
         let work = Self.work, out = work.appendingPathComponent("out", isDirectory: true)
         // made before, and the folder couldn't be reached
-        if let file = Self.finished(out) { return try await putAway(file, folder) }
+        if let file = Self.finished(out) {
+            try await putAway(file, folder)
+            return await Self.clear()
+        }
 
         let before = (UserDefaults.standard.object(forKey: Self.copiesKey) as? Date).flatMap { abs(Date().timeIntervalSince($0)) < BackupPlan.copiesLast ? $0 : nil }
         let began = before ?? Date(), isFresh = before != nil
@@ -222,8 +231,7 @@ final class BackupAuto: ObservableObject {
         try await calm()
         try await putAway(pack(snapshot, key, out), folder)
         log("\(Int(Date().timeIntervalSince(began))) s from the first copy to the end")
-        try await BackupManager.apart(.utility) { snapshot.forget() }
-        UserDefaults.standard.removeObject(forKey: Self.copiesKey)
+        await Self.clear()
     }
 
     private func copy(_ snapshot: BackupSnapshot) async throws {
