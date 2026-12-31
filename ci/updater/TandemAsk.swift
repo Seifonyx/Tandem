@@ -39,6 +39,7 @@ enum TandemAsk
         defer { self.isBusy = false }
         let isWanted = self.takeWish()
         var isAsked = isWanted
+        debugLog("[Tandem] update: looks, \(isWanted ? "asked for in Tandem" : "not asked for"), Wi-Fi \(TandemNetwork.hasWiFi ? "on" : "off")")
         // a shortcut that renews installs it anyway
         guard isWanted || (UIApplication.shared.applicationState == .active && Date().timeIntervalSince(TandemUpdates.renewed) > 600) else { return }
         guard TandemNetwork.hasWiFi else

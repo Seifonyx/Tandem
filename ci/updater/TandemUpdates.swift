@@ -106,7 +106,7 @@ enum TandemUpdates
             // nothing runs after it. If it fails, what comes next is written over this
             if isRenewal { await TandemReport.write(nil) }
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-                _ = AppManager.shared.install(.url(ipa)) { continuation.resume(with: $0.map { _ in }) }
+                _ = AppManager.shared.install(.url(ipa), presentingViewController: UIApplication.shared.topViewController()) { continuation.resume(with: $0.map { _ in }) }
             }
         }
         catch

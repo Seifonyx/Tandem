@@ -176,7 +176,7 @@ apps open at once, each full screen, with switching the apps never notice; and a
   `results.zip` are its artifacts. `[sites]` in the last commit's message tries only the website app, for finding a fault cheaply. It has no GitHub token, so it publishes nothing.
 - Bitrise is the second one since 30 December 2026: `bitrise.yml`, the same `ci/codemagic.sh`. Without a card it is 6 builds in all, and one that was
   cancelled counts too. One at a time: a second one started beside a running one was thrown away ("credits exhausted"). The 6 were used up on 30 December 2026. Pay-As-You-Go stays off.
-- CircleCI is the third one, and the one to use: `.circleci/config.yml`, 30,000 free credits a month at 200 a minute, so 150 minutes, no card. It has
+- CircleCI is the third one, and the one to use: `.circleci/config.yml`, 30,000 free credits a month (the next one begins on 30 January 2027) at 200 a minute, so 150 minutes, no card. It has
   Xcode 26.6 and 27.3. Started by hand on branch and `what`: `all` builds the updater and a Tandem with it inside, `tandem` or `updater` one of them. A
   push starts nothing. First build 30 December 2026: `all` took 16 minutes (about 3,200 credits), every check passed. Its files are public by address (`output.circle-artifacts.com`).
 - Tests: `ci/tests/main.swift` (rules) and `ci/harness` (the real Stage code over stand-in apps, driven by touches).
@@ -233,14 +233,16 @@ Ask before deleting anything in the phone's container.
   anew at 18:04 (51 s in all), 8 of 8 profiles each time. The shortcut: refresh, refresh, Clash Mi on, wait 3, Airplane Mode on, wait 5, refresh, Airplane
   Mode off, Clash Mi off, WireGuard on. Without a VPN it doesn't work: on 127.0.0.1 and the tunnel's own address the call is taken, then hung up or left silent.
   The log says `[Tandem] mobile: ...` and `[Tandem] who answers, Wi-Fi off: ...`. Newer versions of apps wait for Wi-Fi.
-- `TandemAsk.swift` (build 12): opened by a person, it offers a newer Tandem with one tap. Tandem's Update button writes `TandemUpdater/wanted` in the
+- `MaintenanceManager.migrateDatabaseFiles` runs once per phone, not at every start. Builds 10 to 12 started `TandemTidy` and `TandemAsk` in it, so on the owner's
+  phone neither ever ran: Update opened the updater and nothing else (31 December 2026). From build 13 on they are in `AppDelegate`. Every start says `[Tandem] update: looks, ...`.
+- `TandemAsk.swift` (build 12, works from 13 on): opened by a person, it offers a newer Tandem with one tap. Tandem's Update button writes `TandemUpdater/wanted` in the
   app group and sends `io.github.seifonyx.tandem.update`: then it installs without asking. The daily run is only the backup (the owner, 30 December 2026).
 - `TandemProgress.swift` (build 9): a panel with the five steps while an app is installed. iOS closes Tandem at the last one, so the updater writes
   `TandemUpdater/installing.json` in the app group and leaves two notifications (after 4 and 60 seconds). `WidgetShared/OwnInstall.swift` tells how it ended:
   each installation lies in a folder with a new name. Tandem says it above the apps, its widget (if there is one) by a notification. Confirmed on the phone with 4.0.12 on 30 December 2026 (not the widget's part).
 - A green tile tapped while iOS replaces Tandem says `com.apple.extensionKit.errorDomain error 2` (once, 30 December 2026, 9:00 PM, install began 8:59:56). Likely
   because its helper is replaced too; two recorded taps afterwards, one with Tandem closed, worked. Look again if it comes without an update.
-- `TandemTidy` (build 10, on the phone since 31 December 2026: only the last one's 124 MB were left): each installation of Tandem left its unpacked copy in the container's `tmp`, 690 MB by the evening of 30 December 2026.
+- `TandemTidy` (build 10, runs from 13 on): each installation of Tandem left its unpacked copy in the container's `tmp`, 690 MB by the evening of 30 December 2026.
 - Installing a newer Tandem without Wi-Fi goes the same way as a renewal: `SendAppOperation` waits for Airplane Mode. The .ipa gets to the phone as a draft release
   (only seen when signed in to GitHub): the chat takes 30 MB at most.
 - `TandemReport.swift` (build 10): writes `TandemUpdater/renewals.json` after each "Refresh All Apps" (when, whether it worked, why not), says so when nobody

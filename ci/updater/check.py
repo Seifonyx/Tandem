@@ -37,6 +37,7 @@ with zipfile.ZipFile(path) as file:
     check("it writes down how a renewal ended", b"[Tandem] report: " in program and b"TandemUpdater/renewals.json" in program)
     check("it finds a newer Tandem", b"https://raw.githubusercontent.com/Seifonyx/Tandem/main/altstore.json" in program and b" is loaded and whole, it is installed now" in program)
     check("it offers a newer Tandem when it is opened", b"TandemUpdater/wanted" in program and b"io.github.seifonyx.tandem.update" in program and b"[Tandem] update: " in program)
+    check("it says at every start whether a newer Tandem was asked for", b"[Tandem] update: looks, " in program)
     check("it tries on mobile data", b"[Tandem] without Wi-Fi: " in program and b"[Tandem] who answers, Wi-Fi " in program)
     check("an app is told the name of its shared storage", b"[Tandem] shared storage of " in program)
     print(f"SideStore {info.get('CFBundleShortVersionString')}, iOS {info.get('MinimumOSVersion')} and later, {len(names)} files, {len(program) // 1024} KB program")

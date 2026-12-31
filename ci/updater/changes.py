@@ -220,9 +220,14 @@ private struct AppleIDStep: View {
 
     func migrateDatabaseFiles() async {
         putAltStoreDatabaseBack()
-        TandemTidy.start()
-        TandemAsk.start()
         let fileManager = FileManager.default
+"""),
+    # At every start. Up to build 12 these two were in migrateDatabaseFiles above, which SideStore runs once and never again: Tandem's Update
+    # button opened the updater and nothing came of it (31 December 2026).
+    ("AltStore/AppDelegate.swift", """                await MaintenanceManager.shared.performDatabaseMigrationIfNeeded()
+""", """                await MaintenanceManager.shared.performDatabaseMigrationIfNeeded()
+                TandemTidy.start()
+                TandemAsk.start()
 """),
     # Each part inside Tandem (the keyboard, the widget, the one that runs apps beside each other) has a profile of its own. SideStore looked for
     # them in the updater's folder, found none and renewed Tandem alone (30 December 2026), so they would have stopped a week after the install.
@@ -483,6 +488,9 @@ for name, before, after in CHANGES:
     if text.count(before) != 1: sys.exit(f"{name}: found {text.count(before)} times: {before}")
     path.write_text(text.replace(before, after), encoding="utf-8")
     print(f"changed {name}")
+# what SideStore runs only once is no place for what has to run at every start
+if "TandemAsk.start()" not in (root / "AltStore/AppDelegate.swift").read_text(encoding="utf-8") or ".start()" in (root / "SideStore/MaintenanceManager.swift").read_text(encoding="utf-8"):
+    sys.exit("TandemAsk has to be started in AppDelegate")
 # the same words in two of the errors
 path = root / ERRORS
 text, words = path.read_text(encoding="utf-8"), "Please make sure LocalDevVPN is connected and running properly."
