@@ -1,5 +1,5 @@
 #!/bin/bash
-# One build on Codemagic (codemagic.yaml) or Bitrise (bitrise.yml): ci/ci.sh with nothing sent to GitHub, so it needs no token.
+# One build on Codemagic (codemagic.yaml), Bitrise (bitrise.yml), CircleCI or Appcircle (ci/appcircle.sh): ci/ci.sh with nothing sent to GitHub, so it needs no token.
 # Its log ends with the "-- PASS/FAIL" lines; results.zip has the logs and the tests' pictures.
 set -u
 cd "$(dirname "$0")/.."
@@ -12,7 +12,7 @@ case "$(git log -1 --format=%s)" in *"[sites]"*) MODE=sites ;; *) MODE=yes ;; es
 xcodebuild -version; sw_vers -productVersion; sysctl -n hw.ncpu hw.memsize
 
 # each line with its time (UTC). 40 minutes at most, so a hang still ends with its log and leaves free minutes.
-perl -e 'alarm shift; exec @ARGV or exit 127' 2400 bash ci/ci.sh "$MODE" 2>&1 | perl -MPOSIX -pe '$| = 1; print strftime("%H:%M:%S ", gmtime)'
+perl -e 'alarm shift; exec @ARGV or exit 127' "${MOST:-2400}" bash ci/ci.sh "$MODE" 2>&1 | perl -MPOSIX -pe '$| = 1; print strftime("%H:%M:%S ", gmtime)'
 st=${PIPESTATUS[0]}
 du -sh build/device build/sim 2>/dev/null
 mkdir -p build/out/results

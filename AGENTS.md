@@ -188,6 +188,8 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - CircleCI is the third one, and the one to use: `.circleci/config.yml`, 30,000 free credits a month (the next one begins on 30 January 2027) at 200 a minute, so 150 minutes, no card. It has
   Xcode 26.6 and 27.3. Started by hand on branch and `what`: `all` builds the updater and a Tandem with it inside, `tandem` or `updater` one of them. A
   push starts nothing. First build 30 December 2026: `all` took 16 minutes (about 3,200 credits), every check passed. Its files are public by address (`output.circle-artifacts.com`).
+- CircleCI was used up on 31 December 2026 (30,264 of 30,000). Looked at for more on that day, all by their own pages: Appcircle (no card seen, 20 builds a month of 30 minutes,
+  Xcode 26.6; `ci/appcircle.sh`, not tried yet), Azure Pipelines (1,800 minutes, but only with an Azure subscription). Cirrus CI has closed.
 - Tests: `ci/tests/main.swift` (rules) and `ci/harness` (the real Stage code over stand-in apps, driven by touches; from 4.3 on also the real list of apps).
   An app really running inside Tandem can only be tested on the phone.
 - Why an app ended on the phone: `pymobiledevice3 crash ls --mobdev2`, then the `LiveProcess-….ips` of that minute.
