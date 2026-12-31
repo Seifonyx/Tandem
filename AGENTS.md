@@ -259,6 +259,7 @@ Ask before deleting anything in the phone's container.
   4.1.1 on 31 December 2026 at 1:11 AM by the updater itself, no PC: updater 12 fetched, started 1:11:31, Tandem open again 1:12:17.
   The Update button of 4.1.1 is first used by the version after it. The daily run by Shortcuts, 5.5 hours after Tandem was last used: 31 December 2026,
   7:00, on Wi-Fi, 10 seconds in all, Tandem with its parts and Setpoint (log and the phone's own profiles).
+  4.2.0 on 31 December 2026 at 18:08 by the Update button, the first time it did: 3 seconds after Tandem was opened the button was tapped, 71 seconds later 4.2.0 ran (updater 13).
 - GitHub shows a new `updater.json` up to 5 minutes late: an updater offered just before Tandem is opened isn't seen until it is opened again.
 - The PC's own signing tool: SideSign's CLI in Ubuntu, `~/updater/SideSign`, built with a stand-in for its emulator (`~/updater/AnisetteKit`).
 - SideStore takes no contributions written by an AI: never open a pull request there.
