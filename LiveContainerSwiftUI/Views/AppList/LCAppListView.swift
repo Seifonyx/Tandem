@@ -444,7 +444,8 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             }
         }
         .task {
-            await UpdateManager.shared.checkIfDue()
+            // on its own: iOS calls off what belongs to this page as soon as another one is shown
+            Task { await UpdateManager.shared.checkIfDue() }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             Task { await UpdateManager.shared.checkIfDue() }

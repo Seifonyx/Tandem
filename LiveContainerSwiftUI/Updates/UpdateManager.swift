@@ -52,7 +52,11 @@ final class UpdateManager: ObservableObject {
         OwnInstallNotice.shared.look()
         RenewalStatus.shared.look()
         BackupAuto.shared.look()
-        if Date().timeIntervalSince(lastCheck) > 3600 { await check() }
+        if Date().timeIntervalSince(lastCheck) > 3600 {
+            await check()
+        } else if UpdaterCopy.isUnsure {
+            await UpdaterCopy.look()
+        }
         if UserDefaults.standard.bool(forKey: Self.automaticKey), DataManager.shared.model.apps.contains(where: { $0.appInfo.updateOrigin != nil }) {
             await UpdateBackground.askToNotify()
         }
@@ -258,6 +262,7 @@ final class UpdateManager: ObservableObject {
 
     /// The updater inside Tandem installs it (ci/updater/TandemAsk.swift), and AltStore only when there is none. False when that didn't open.
     func updateTandem(_ entry: UpdateEntry) async -> Bool {
+        await UpdaterCopy.finish()
         if UserDefaults.sideStoreExist(), let group = LCSharedUtils.appGroupPath(), Self.ask(in: group) {
             log("Tandem \(entry.version) handed to its own updater")
             LCUtils.openSideStore()
@@ -318,6 +323,7 @@ struct UpdatesSection: View {
     let onProblem: (String) -> Void
     @ObservedObject private var model = DataManager.shared.model
     @State private var linking: LCAppModel?
+    @State private var isHandingOver = false
     private var unlinked: [LCAppModel] { model.apps.filter(UpdateLinks.needsLink) }
 
     var body: some View {
@@ -367,14 +373,17 @@ struct UpdatesSection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
+            if isHandingOver { ProgressView() }
             Button("td.updates.update".loc) {
+                isHandingOver = true
                 Task {
                     if !(await manager.updateTandem(entry)) { onProblem("td.updates.tandem.noStore".loc) }
+                    isHandingOver = false
                 }
             }
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
-            .disabled(manager.installing != nil)
+            .disabled(manager.installing != nil || isHandingOver)
         }
     }
 

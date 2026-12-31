@@ -2,6 +2,10 @@
 
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
+## 4.2.1
+- Update waits for a newer updater that is still on its way, instead of opening the old one.
+- Looking for updates goes on when you change the page or leave Tandem for a moment.
+
 ## 4.2.0
 - Backups by themselves: once a week, while you use Tandem, into a folder you pick. No app is closed for it, the last two stay, and every one is read once to be sure that it works. Settings, Backup.
 - Backups are smaller: what apps can load again stays out.

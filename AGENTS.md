@@ -237,6 +237,9 @@ Ask before deleting anything in the phone's container.
   phone neither ever ran: Update opened the updater and nothing else (31 December 2026). From build 13 on they are in `AppDelegate`. Every start says `[Tandem] update: looks, ...`.
 - `TandemAsk.swift` (build 12, works from 13 on): opened by a person, it offers a newer Tandem with one tap. Tandem's Update button writes `TandemUpdater/wanted` in the
   app group and sends `io.github.seifonyx.tandem.update`: then it installs without asking. The daily run is only the backup (the owner, 30 December 2026).
+- Up to 4.2.0 a look for updates belonged to the apps page: another page called it off, and leaving Tandem cut the updater's download. So the
+  owner's phone had no updater 13 on 31 December 2026 and Update opened the old one again. From 4.2.1 on it goes on by itself, and Update waits for it (`UpdaterCopy.finish`).
+  A copy can also be put there from the PC, as `Documents/SideStore/TandemUpdater/SideStoreApp.framework`: Tandem signs it at its next look.
 - `TandemProgress.swift` (build 9): a panel with the five steps while an app is installed. iOS closes Tandem at the last one, so the updater writes
   `TandemUpdater/installing.json` in the app group and leaves two notifications (after 4 and 60 seconds). `WidgetShared/OwnInstall.swift` tells how it ended:
   each installation lies in a folder with a new name. Tandem says it above the apps, its widget (if there is one) by a notification. Confirmed on the phone with 4.0.12 on 30 December 2026 (not the widget's part).

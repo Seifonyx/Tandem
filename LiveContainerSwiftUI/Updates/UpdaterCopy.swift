@@ -18,6 +18,8 @@ enum UpdaterCopy {
     private static var folder: URL { LCPath.docPath.appendingPathComponent("SideStore/TandemUpdater", isDirectory: true) }
     private static var copy: URL { folder.appendingPathComponent(name) }
     private static var isBusy = false
+    /// The last look didn't get to its end, so there may be a newer one that isn't here yet.
+    private(set) static var isUnsure = false
 
     private static func build(of place: URL) -> Int {
         (NSDictionary(contentsOf: place.appendingPathComponent("TDUpdater.plist"))?["build"] as? NSNumber)?.intValue ?? 0
@@ -27,7 +29,12 @@ enum UpdaterCopy {
     static func look() async {
         guard UserDefaults.sideStoreExist(), !isBusy, DataManager.shared.model.multiLCStatus != 2 else { return }
         isBusy = true
-        defer { isBusy = false }
+        // it is a big file: leaving Tandem for a moment mustn't cut it off
+        let time = ExtraTime()
+        defer {
+            isBusy = false
+            time.giveBack()
+        }
         let fm = FileManager.default
         let inside = build(of: Bundle.main.bundleURL.appendingPathComponent("Frameworks/\(name)"))
         let starts = Int((try? String(contentsOf: folder.appendingPathComponent("starts"), encoding: .utf8)) ?? "") ?? 0
@@ -50,7 +57,8 @@ enum UpdaterCopy {
             var request = URLRequest(url: offerURL, timeoutInterval: 20)
             request.cachePolicy = .reloadIgnoringLocalCacheData
             let (data, response) = try await URLSession.shared.data(for: request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { return }
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw "HTTP \((response as? HTTPURLResponse)?.statusCode ?? 0)" }
+            isUnsure = false
             let offer = try JSONDecoder().decode(UpdaterOffer.self, from: data)
             try keep(UpdaterRules.settings(offer))
             let tandem = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
@@ -58,8 +66,16 @@ enum UpdaterCopy {
             try await install(offer)
             log("build \(offer.build) instead of \(max(now, inside))")
         } catch {
+            // only a broken connection is tried again soon: anything else would load the big file over and over
+            isUnsure = error is URLError
             log("could not be renewed: \(error.localizedDescription)")
         }
+    }
+
+    /// Before the updater is opened to install something: a newer one that is on its way comes first.
+    static func finish() async {
+        while isBusy { try? await Task.sleep(nanoseconds: 300_000_000) }
+        if isUnsure { await look() }
     }
 
     /// SideStoreSupport hands them to the updater when it starts. A value the person chose there goes first.
