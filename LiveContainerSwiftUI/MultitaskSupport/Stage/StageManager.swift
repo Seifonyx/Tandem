@@ -1035,7 +1035,7 @@ import UIKit
                 let hasDrawn = self.apps[uuid]?.controller?.appSceneVC?.hasDrawn
                 if StageStart.isOver(waited: waited, hasDrawn: hasDrawn) {
                     self.covers[uuid] = nil
-                    self.log("\(app.name) \(hasDrawn == true ? "was there" : "did not say when it was there, shown") after \(String(format: "%.1f", waited)) s")
+                    self.log("\(app.name) \(hasDrawn == true ? "was there" : "did not say when it was there, shown") after \(String(format: "%.1f", waited)) s\(self.apps[uuid]?.controller?.appSceneVC?.startNote ?? "")")
                     break
                 }
                 try? await Task.sleep(nanoseconds: 50_000_000)

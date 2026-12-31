@@ -35,9 +35,25 @@ final class SiteExtensions {
     func prepare(_ configuration: WKWebViewConfiguration) {
         // also with none: one can be turned on while the website is open
         guard #available(iOS 18.4, *) else { return }
+        // only now: once WebKit runs, one of these can be the one it is writing
+        Self.clearCutOff()
         let host = ExtensionHost { [weak self] in self?.present($0) }
         configuration.webExtensionController = host.controller
         self.host = host
+    }
+
+    private static func clearCutOff() {
+        let fm = FileManager.default, place = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appendingPathComponent(SiteRules.ruleLists, isDirectory: true)
+        var count = 0, bytes = 0
+        for folder in (try? fm.contentsOfDirectory(at: place, includingPropertiesForKeys: nil)) ?? [] {
+            for file in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])) ?? [] where SiteRules.isCutOff(file.lastPathComponent) {
+                let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+                guard (try? fm.removeItem(at: file)) != nil else { continue }
+                count += 1
+                bytes += size
+            }
+        }
+        if count > 0 { Place.log("extensions: \(count) half written files of WebKit's taken away, \(bytes / 1024 / 1024) MB") }
     }
 
     /// The page comes once everything is ready, after 3 seconds at most. The very first start of an extension can take longer,

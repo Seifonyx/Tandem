@@ -51,6 +51,7 @@ final class UpdateManager: ObservableObject {
     func checkIfDue() async {
         OwnInstallNotice.shared.look()
         RenewalStatus.shared.look()
+        BackupAuto.shared.look()
         if Date().timeIntervalSince(lastCheck) > 3600 { await check() }
         if UserDefaults.standard.bool(forKey: Self.automaticKey), DataManager.shared.model.apps.contains(where: { $0.appInfo.updateOrigin != nil }) {
             await UpdateBackground.askToNotify()
@@ -322,6 +323,7 @@ struct UpdatesSection: View {
     var body: some View {
         OwnInstallRow()
         RenewalRow()
+        BackupTroubleRow()
         if !manager.updates.isEmpty || manager.own != nil || !unlinked.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {

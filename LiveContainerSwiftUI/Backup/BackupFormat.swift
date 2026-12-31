@@ -25,24 +25,40 @@ struct BackupSeal {
     var grow: (Data) throws -> Data
 }
 
+/// The first kind (4.1) has a salt for its password and nothing else. The second (4.2) also has 16 bytes of its `own`, because backups that make
+/// themselves share the salt: without them two backups would be locked with the same key.
 struct BackupHead: Equatable {
-    static let magic = Data("TDBACKUP".utf8), version: UInt8 = 1, length = 29
+    static let magic = Data("TDBACKUP".utf8), shortest = 29, longest = 45
     var rounds: UInt32
     var salt: Data
+    var own = Data()
 
-    var data: Data { Self.magic + [Self.version] + BackupNumber.write(rounds) + salt }
+    private var version: UInt8 { own.isEmpty ? 1 : 2 }
+    var data: Data { Self.magic + [version] + BackupNumber.write(rounds) + salt + own }
 
-    init(rounds: UInt32, salt: Data) {
+    init(rounds: UInt32, salt: Data, own: Data = Data()) {
         self.rounds = rounds
         self.salt = salt
+        self.own = own
+    }
+
+    /// How long the head is that starts like this.
+    static func length(_ start: Data) throws -> Int {
+        let start = Data(start)
+        guard start.count >= 9, start.prefix(8) == magic else { throw BackupProblem.notABackup }
+        switch start[8] {
+        case 1: return shortest
+        case 2: return longest
+        default: throw BackupProblem.newer
+        }
     }
 
     init(_ data: Data) throws {
         let data = Data(data)
-        guard data.count == Self.length, data.prefix(8) == Self.magic else { throw BackupProblem.notABackup }
-        guard data[8] == Self.version else { throw BackupProblem.newer }
+        guard data.count == (try Self.length(data)) else { throw BackupProblem.notABackup }
         rounds = BackupNumber.read(data[9..<13])
-        salt = Data(data[13...])
+        salt = Data(data[13..<29])
+        own = Data(data[29...])
         // no more than a phone does in some seconds, whatever the file asks for
         guard (1...10_000_000).contains(rounds) else { throw BackupProblem.broken }
     }
@@ -131,7 +147,10 @@ final class BackupReader {
     private var isOver = false
 
     static func head(of file: FileHandle) throws -> BackupHead {
-        try BackupHead(try file.read(upToCount: BackupHead.length) ?? Data())
+        var data = try file.read(upToCount: BackupHead.shortest) ?? Data()
+        let more = try BackupHead.length(data) - data.count
+        if more > 0 { data += try file.read(upToCount: more) ?? Data() }
+        return try BackupHead(data)
     }
 
     /// The file is read from where `head(of:)` left it.
@@ -169,7 +188,9 @@ final class BackupReader {
         }
     }
 
-    private func more() throws {
+    private func more() throws { try BackupFiles.pool { try readPiece() } }
+
+    private func readPiece() throws {
         guard !isOver else { throw BackupProblem.broken }
         guard let start = try file.read(upToCount: 5), start.count == 5 else { throw BackupProblem.broken }
         let length = Int(BackupNumber.read(Data(start.prefix(4)))), flags = Data(start)[4]

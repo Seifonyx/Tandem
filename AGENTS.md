@@ -38,6 +38,8 @@ apps open at once, each full screen, with switching the apps never notice; and a
   tap on the name in iOS's player opened nothing. For web pages WebKit gets the name through `presentingApplicationAuditToken` (iOS 18.4) and a changed answer to
   `bundleProxyWithAuditToken:`; the token stays the app's own, or the sound would follow Tandem's state. iOS doesn't tell Tandem that it was opened by such
   a tap, so the app that was last on screen shows. The log says `left with Vesper, its player opens Tandem`. Confirmed on the phone on 30 December 2026.
+- `was there after 1.9 s: 0.2 until Tandem's part ran, 0.7 to load it, 1.0 until it drew` (4.2) says where the time of a start goes. Vesper took 1 to 2 seconds
+  up to 31 December 2026, the others about 0.6: read these numbers before changing anything about it.
 - `keepHandle` looks once a second whether the handle is on top, and says what was over it.
 - With one app open a tap on the handle switches (`jump`): the phone's log of 26 December 2026 had five visits to the switcher with one card.
 - `StageRefresh` counts the pictures of every movement. The log says `moved with 48 pictures, 0 late, the longest took 9 ms`: late means over
@@ -79,6 +81,13 @@ apps open at once, each full screen, with switching the apps never notice; and a
 ## Backup (LiveContainerSwiftUI/Backup)
 - `BackupFormat.swift`: the file (a head, then pieces of 1 MB, each packed and locked). `BackupFiles.swift`: which files, and the exchange.
   Both Foundation only, tried in ci/tests. `BackupLock.swift`: PBKDF2 and AES-GCM. `BackupSignIns.swift`: the apps' keychain entries.
+- `BackupAuto.swift` (4.2): one a week by itself, into a folder the person picked (a bookmark, `TDBackupFolder`). Made while Tandem is on screen: up to
+  31 December 2026 iOS had been asked for a moment in the background 150 times and had given none, and sign-ins are only readable while the iPhone is unlocked.
+  No app is closed: `BackupSnapshot` copies app by app (iOS copies a file without its contents), and one that wrote meanwhile is copied again later.
+  The log says `backup by itself: Vesper is writing (...)`, `made one of ... MB`, `put away as ...`. The last two stay; only names in `TDBackupMade` are ever deleted.
+- Those can't ask for the password, so a key made from it is in the keychain (`BackupKey`). They share its salt, so every file has 16 bytes of its `own` in the head
+  (version 2): without them two files would be locked with the same key and numbers, which breaks AES-GCM. Never take that out.
+- What an app itself marked as not for iOS's backups stays out too (`isLeftOut`). On the owner's phone all apps and their data were about 2 GB on 31 December 2026.
 - Never in it: `Documents/SideStore` (the sign-in at Apple, the key to the phone's installer) and Tandem's certificate. The password is nowhere.
 - Open apps are closed first (`StageManager.closeAll`), and none opens while `BackupManager.isBusy`. A new backup is read once from end to end.
 - Restoring unpacks everything into `Documents/.tandem-restore` first and then exchanges app by app; `BackupManager.cleanUp` at every start takes
@@ -116,6 +125,8 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - `WebExtensions.swift` (Tandem) keeps the ad list and the extensions in `Documents/Tandem/Extensions` and copies what is on for a website
   into its app, `TandemExtensions/` (`set.json` says what). `WebsiteApp/Extensions.swift` reads it. An open
   website gets at once what the person turned on or off, and loads its page again (`SiteExtensions.look`); newer versions wait until it is closed.
+- WebKit leaves `ContentRuleListAbC123` behind when a website is closed while it still prepares an extension's rules (400 MB in 4 days, 31 December 2026).
+  `clearCutOff` takes them away before WebKit starts. The real one is `DeclarativeNetRequestContentRuleList.data`.
 - The ad blocker is EasyList as Adblock Plus makes it for iOS, renewed every 4 days. Tandem turns it into iOS's own form
   (`AdRules`), so no website waits for it; only after an iOS update a website does that itself, once.
 - iOS makes one rule of all that hide for the same addresses, and past some thousands the rest hides nothing: `ExtensionRules.grouped`.

@@ -28,6 +28,7 @@ enum BackupRules {
         if inside == [".tandem-state"] { return true }
         // the folders themselves stay: an app may count on them
         if inside.count > 1, ["tmp", "SystemData"].contains(inside[0]) { return true }
+        if inside.first == "Library", inside.dropFirst().first == "WebKit", let name = inside.last, SiteRules.isCutOff(name) { return true }
         return zip(inside, inside.dropFirst()).enumerated().contains { $0.element == ("Library", "Caches") && inside.count > $0.offset + 2 }
     }
 
@@ -73,37 +74,54 @@ enum BackupFiles {
     /// Everything that goes into a backup, folders before what is in them.
     static func list(_ places: BackupPlaces) throws -> [BackupEntry] {
         var found: [BackupEntry] = []
-        for root in BackupRules.roots {
-            guard let folder = places.url(root) else { continue }
-            try walk(folder, root, places, &found)
-        }
+        for unit in units(places) { try add(unit, places, &found) }
         return found
     }
 
-    private static func walk(_ folder: URL, _ path: String, _ places: BackupPlaces, _ found: inout [BackupEntry]) throws {
-        let fm = FileManager.default
-        guard let names = try? fm.contentsOfDirectory(atPath: folder.path) else { return }
-        for name in names.sorted() {
-            try Task.checkCancellation()
-            let path = path + "/" + name, place = folder.appendingPathComponent(name)
-            guard BackupRules.isSafe(path), !BackupRules.leavesOut(path), let about = try? fm.attributesOfItem(atPath: place.path) else { continue }
-            var entry = BackupEntry(kind: .file, path: path, mode: (about[.posixPermissions] as? NSNumber)?.intValue,
-                                    changed: (about[.modificationDate] as? Date)?.timeIntervalSince1970)
-            switch about[.type] as? FileAttributeType {
-            case .typeDirectory?:
-                entry.kind = .folder
-                found.append(entry)
-                try walk(place, path, places, &found)
-            case .typeRegular?:
-                entry.size = (about[.size] as? NSNumber)?.int64Value ?? 0
-                found.append(entry)
-            case .typeSymbolicLink?:
-                guard let target = try? fm.destinationOfSymbolicLink(atPath: place.path) else { continue }
-                entry.kind = .link
-                entry.target = BackupRules.packed(target, places.paths)
-                found.append(entry)
-            default: continue
-            }
+    /// Of one app, the data of one app, or one folder of tweaks.
+    static func list(_ unit: String, _ places: BackupPlaces) throws -> [BackupEntry] {
+        var found: [BackupEntry] = []
+        try add(unit, places, &found)
+        return found
+    }
+
+    /// What is copied and exchanged as one.
+    static func units(_ places: BackupPlaces) -> [String] { BackupRules.roots.flatMap { names($0, places) } }
+
+    private static func names(_ path: String, _ places: BackupPlaces) -> [String] {
+        ((places.url(path).flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) }) ?? []).sorted().map { path + "/" + $0 }
+            .filter { BackupRules.isSafe($0) && !BackupRules.leavesOut($0) }
+    }
+
+    /// What an app itself keeps out of iOS's own backups because it can be loaded again, such as songs kept for speed.
+    private static func isLeftOut(_ path: String, _ places: BackupPlaces) -> Bool {
+        #if canImport(ObjectiveC)
+        guard path.contains("/Data/"), let place = places.url(path) else { return false }
+        return (try? place.resourceValues(forKeys: [.isExcludedFromBackupKey]))?.isExcludedFromBackup ?? false
+        #else
+        return false
+        #endif
+    }
+
+    private static func add(_ path: String, _ places: BackupPlaces, _ found: inout [BackupEntry]) throws {
+        try Task.checkCancellation()
+        guard let place = places.url(path)?.path, !isLeftOut(path, places), let about = try? FileManager.default.attributesOfItem(atPath: place) else { return }
+        var entry = BackupEntry(kind: .file, path: path, mode: (about[.posixPermissions] as? NSNumber)?.intValue,
+                                changed: (about[.modificationDate] as? Date)?.timeIntervalSince1970)
+        switch about[.type] as? FileAttributeType {
+        case .typeDirectory?:
+            entry.kind = .folder
+            found.append(entry)
+            for next in names(path, places) { try add(next, places, &found) }
+        case .typeRegular?:
+            entry.size = (about[.size] as? NSNumber)?.int64Value ?? 0
+            found.append(entry)
+        case .typeSymbolicLink?:
+            guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: place) else { return }
+            entry.kind = .link
+            entry.target = BackupRules.packed(target, places.paths)
+            found.append(entry)
+        default: return
         }
     }
 
@@ -181,7 +199,8 @@ enum BackupFiles {
         return count
     }
 
-    private static func pool<T>(_ work: () throws -> T) rethrows -> T {
+    /// iOS frees what was read only at the end of a piece of work otherwise, and a backup is one long one.
+    static func pool<T>(_ work: () throws -> T) rethrows -> T {
         #if canImport(ObjectiveC)
         return try autoreleasepool(invoking: work)
         #else

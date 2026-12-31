@@ -38,6 +38,9 @@ typedef struct {
     uint32_t player;
     /// Seconds of processor time it has used since it was opened.
     double work;
+    /// How it started, in seconds since 1970: iOS made its process, Tandem's part in it ran, the app was loaded with its tweaks, its first
+    /// screen was up. 0 while it isn't that far.
+    double born, begun, loaded, drawn;
 } TDAppState;
 
 #endif

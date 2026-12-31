@@ -9,6 +9,18 @@
 import Foundation
 
 enum SiteRules {
+    // MARK: what WebKit leaves behind
+
+    /// Where WebKit keeps what it made of the rules of extensions, in a website's own storage.
+    static let ruleLists = "Library/WebKit/WebExtensions/Default"
+
+    /// WebKit writes the rules of an ad blocker into "ContentRuleListAbC123" and gives the file its real name at the end. When the website is closed
+    /// before that, the file stays for good: 400 MB in 4 days on the owner's phone (31 December 2026).
+    static func isCutOff(_ name: String) -> Bool {
+        let start = "ContentRuleList"
+        return name.hasPrefix(start) && name.count == start.count + 6 && name.dropFirst(start.count).allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
+    }
+
     // MARK: addresses
 
     /// What was typed or pasted, as an address. Nil when it can't be one.

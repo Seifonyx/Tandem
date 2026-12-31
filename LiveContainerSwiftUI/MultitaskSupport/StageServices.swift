@@ -146,6 +146,14 @@ extension AppSceneViewController {
         return parts.isEmpty ? ", iOS can't be told whose player it is" : ", \(parts.joined(separator: " and ")) opens Tandem"
     }
 
+    /// For the log: where the time went while it started.
+    @MainActor var startNote: String {
+        guard let state = sharedState, state.isWritten else { return "" }
+        let page = state.page.pointee
+        guard page.born > 0, page.begun >= page.born, page.loaded >= page.begun, page.drawn >= page.loaded else { return "" }
+        return String(format: ": %.1f until Tandem's part ran, %.1f to load it, %.1f until it drew", page.begun - page.born, page.loaded - page.begun, page.drawn - page.loaded)
+    }
+
     /// An app nobody sees looks less often how it wants its status bar.
     @MainActor func setHidden(_ isHidden: Bool) {
         guard let state = sharedState, state.isWritten else { return }

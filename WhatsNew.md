@@ -2,6 +2,12 @@
 
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
+## 4.2.0
+- Backups by themselves: once a week, while you use Tandem, into a folder you pick. No app is closed for it, the last two stay, and every one is read once to be sure that it works. Settings, Backup.
+- Backups are smaller: what apps can load again stays out.
+- Websites: half written files of the ad blocker no longer pile up. They took hundreds of MB.
+- An app shows as soon as its first screen is there, a little sooner than before.
+
 ## 4.1.1
 - Update installs a new Tandem on the iPhone itself. It opened AltStore before.
 

@@ -63,7 +63,7 @@ public final class AppSceneViewController: UIViewController {
     var hasDrawn: Bool? { Date().timeIntervalSince(made) > 0.6 }
     private(set) var isSaidHidden = false
     func startedAnew() {}
-    let playerNote = ""
+    let playerNote = "", startNote = ""
     func setHidden(_ isHidden: Bool) { isSaidHidden = isHidden }
     /// Music plays all the time.
     var isPlaying: Bool? { bundleId == "Music" }

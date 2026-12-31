@@ -138,6 +138,9 @@ static void lookForPlayers(void) {
 
 /// Right before the app's own main, when what it is made of is loaded.
 void TDNowPlayingStart(void) {
+    // the last thing before the app itself runs
+    TDAppState *page = TDAppStatePage();
+    if(page) page->loaded = NSDate.date.timeIntervalSince1970;
     NSString *path = NSUserDefaults.lcMainBundle.bundlePath;
     if(NSUserDefaults.isLiveProcess) path = path.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
     // as it is installed: the name gets the owner's team at the end

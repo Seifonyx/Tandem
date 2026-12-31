@@ -35,8 +35,7 @@ final class BackupManager: ObservableObject {
     }
 
     private static let lastKey = "TDBackupLast", remindKey = "TDBackupReminds", reminder = "td.backup.reminder"
-    private static let ending = "tandembackup"
-    private static var places: BackupPlaces {
+    static var places: BackupPlaces {
         BackupPlaces(home: LCPath.docPath, group: LCPath.lcGroupDocPath == LCPath.docPath ? nil : LCPath.lcGroupDocPath)
     }
     private static var swap: BackupSwap { BackupSwap(folder: LCPath.docPath.appendingPathComponent(".tandem-restore", isDirectory: true), places: places) }
@@ -57,11 +56,7 @@ final class BackupManager: ObservableObject {
     func make(_ password: String) {
         start("td.backup.making".loc) { [self] in
             try await closeApps()
-            let shared = DataManager.shared.model
-            // a hidden app isn't named, also not in here
-            let apps = shared.apps.map { BackupAbout.App(name: $0.displayName, version: $0.version) }.sorted { $0.name < $1.name }
-            let settings = Self.settings(), places = Self.places, folder = Self.outbox
-            let tandem = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+            let apps = Self.apps, settings = Self.settings(), places = Self.places, folder = Self.outbox, tandem = Self.tandem, day = Self.day()
             let report = progress("td.backup.making".loc)
             let began = Date()
             let (file, size, count, missed) = try await Self.apart { () -> (URL, Int64, Int, Int) in
@@ -70,37 +65,13 @@ final class BackupManager: ObservableObject {
                 let fm = FileManager.default
                 try? fm.removeItem(at: folder)
                 try fm.createDirectory(at: folder, withIntermediateDirectories: true)
-                let day = Date().formatted(.iso8601.year().month().day())
-                let place = folder.appendingPathComponent("Tandem \(day).\(Self.ending)")
-                guard fm.createFile(atPath: place.path, contents: nil, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]) else { throw CocoaError(.fileWriteUnknown) }
+                let place = folder.appendingPathComponent("Tandem \(day).\(BackupFile.ending)")
                 do {
-                    let head = try BackupLock.newHead(), seal = try BackupLock.seal(password, head)
+                    let key = try BackupLock.newKey(password), head = try BackupLock.newHead(key)
                     let about = BackupAbout(made: Date(), tandem: tandem, apps: apps, files: entries.count, bytes: bytes)
                     let signIns = BackupSignIns.read(Self.folders(places))
-                    let secrets = try PropertyListSerialization.data(fromPropertyList: ["signIns": signIns.items, "settings": settings], format: .binary, options: 0)
-                    let handle = try FileHandle(forWritingTo: place), writer = try BackupWriter(handle, head: head, seal: seal)
-                    defer { try? handle.close() }
-                    try writer.add(.about, JSONEncoder().encode(about))
-                    try writer.add(.secrets, secrets)
-                    var done: Int64 = 0
-                    try BackupFiles.save(entries, places, to: writer) {
-                        done += Int64($0)
-                        report(0.75 * Double(done) / Double(max(bytes, 1)))
-                    }
-                    try writer.finish()
-                    // read once from end to end: one that can't be opened is noticed today, not on the day it is needed
-                    let (reader, again) = try Self.open(place, seal: seal)
-                    guard again == about else { throw BackupProblem.broken }
-                    done = 0
-                    while true {
-                        try Task.checkCancellation()
-                        let entry = try reader.next()
-                        if entry.kind == .end { break }
-                        guard entry.kind == .file else { continue }
-                        try reader.body(entry) { _ in }
-                        done += entry.size
-                        report(0.75 + 0.25 * Double(done) / Double(max(bytes, 1)))
-                    }
+                    try BackupFile.write(to: place, head: head, seal: BackupLock.seal(key, head), about: about, secrets: Self.secrets(signIns.items, settings), entries: entries,
+                                         from: places, isWhole: false, attributes: Self.attributes, report: report)
                     return (place, Self.size(of: place), signIns.items.count, signIns.missed)
                 } catch {
                     try? fm.removeItem(at: folder)
@@ -119,12 +90,16 @@ final class BackupManager: ObservableObject {
         FilePick.save(file) { [weak self] place in
             guard let self, place != nil else { return }
             try? FileManager.default.removeItem(at: Self.outbox)
-            self.last = Date()
-            UserDefaults.standard.set(self.last, forKey: Self.lastKey)
             Self.log("put away")
             self.step = .idle
-            self.planReminder()
+            self.noteMade()
         }
+    }
+
+    func noteMade() {
+        last = Date()
+        UserDefaults.standard.set(last, forKey: Self.lastKey)
+        planReminder()
     }
 
     func throwAway() {
@@ -144,7 +119,7 @@ final class BackupManager: ObservableObject {
                 let handle = try FileHandle(forReadingFrom: file)
                 defer { try? handle.close() }
                 let head = try BackupReader.head(of: handle), seal = try BackupLock.seal(password, head)
-                return (file, head, seal, try Self.open(file, seal: seal).1)
+                return (file, head, seal, try BackupFile.open(file, seal: seal).1)
             }
             step = chosen.map { .opened($0.about) } ?? .idle
         }
@@ -163,7 +138,7 @@ final class BackupManager: ObservableObject {
                 // something of an earlier one that can't be put back yet
                 guard !FileManager.default.fileExists(atPath: swap.folder.path) else { throw CocoaError(.fileWriteNoPermission) }
                 do {
-                    let (reader, _) = try Self.open(chosen.file, seal: chosen.seal)
+                    let (reader, _) = try BackupFile.open(chosen.file, seal: chosen.seal)
                     let entry = try reader.next()
                     guard entry.kind == .secrets, entry.size < 1 << 28,
                           let secrets = try PropertyListSerialization.propertyList(from: reader.take(Int(entry.size)), format: nil) as? [String: Any] else { throw BackupProblem.broken }
@@ -185,6 +160,8 @@ final class BackupManager: ObservableObject {
                 }
             }
             Self.use(settings)
+            // copies of how it was before
+            await BackupAuto.shared.forgetCopies()
             Self.log("restored the one of \(chosen.about.made): \(units) apps, folders and tweaks, \(signIns) sign-ins\(failed > 0 ? ", \(failed) could not be written" : "")")
             forgetChosen()
             step = .restored(failed > 0 ? "td.backup.restored.some".loc : "td.backup.restored.about".loc)
@@ -216,6 +193,7 @@ final class BackupManager: ObservableObject {
         let extra = ExtraTime()
         work = Task {
             do {
+                await BackupAuto.shared.stop()
                 try await body()
             } catch is CancellationError {
                 Self.log("cancelled")
@@ -231,13 +209,17 @@ final class BackupManager: ObservableObject {
 
     /// Ten times a second at most, whatever the files are like.
     private func progress(_ title: String) -> @Sendable (Double) -> Void {
+        Self.paced { part in
+            guard case .working = BackupManager.shared.step else { return }
+            BackupManager.shared.step = .working(title, part)
+        }
+    }
+
+    static func paced(_ show: @escaping @MainActor (Double) -> Void) -> @Sendable (Double) -> Void {
         let pace = Pace()
         return { part in
             guard pace.isDue(part) else { return }
-            Task { @MainActor in
-                guard case .working = BackupManager.shared.step else { return }
-                BackupManager.shared.step = .working(title, min(part, 1))
-            }
+            Task { @MainActor in show(min(part, 1)) }
         }
     }
 
@@ -251,8 +233,8 @@ final class BackupManager: ObservableObject {
     }
 
     /// Away from the main thread, and ended with the task that waits for it.
-    private nonisolated static func apart<T>(_ body: @escaping () throws -> T) async throws -> T {
-        let task = Task.detached(priority: .userInitiated) { try body() }
+    nonisolated static func apart<T>(_ priority: TaskPriority = .userInitiated, _ body: @escaping () throws -> T) async throws -> T {
+        let task = Task.detached(priority: priority) { try body() }
         return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
     }
 
@@ -265,31 +247,48 @@ final class BackupManager: ObservableObject {
         try await Task.sleep(nanoseconds: 500_000_000)
     }
 
-    private nonisolated static func open(_ file: URL, seal: BackupSeal) throws -> (BackupReader, BackupAbout) {
-        let handle = try FileHandle(forReadingFrom: file)
-        let reader = BackupReader(handle, head: try BackupReader.head(of: handle), seal: seal)
-        let entry = try reader.next()
-        guard entry.kind == .about, entry.size < 1 << 24 else { throw BackupProblem.broken }
-        return (reader, try JSONDecoder().decode(BackupAbout.self, from: reader.take(Int(entry.size))))
+    // MARK: what a backup says
+
+    nonisolated static let attributes: [FileAttributeKey: Any] = [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
+
+    /// A hidden app isn't named, also not in here.
+    static var apps: [BackupAbout.App] {
+        DataManager.shared.model.apps.map { BackupAbout.App(name: $0.displayName, version: $0.version) }.sorted { $0.name < $1.name }
+    }
+
+    static var tandem: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?" }
+
+    /// "2027-01-03", where the person is.
+    static func day() -> String {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd"
+        return format.string(from: Date())
+    }
+
+    nonisolated static func secrets(_ signIns: [[String: Any]], _ settings: [String: Any]) throws -> Data {
+        try PropertyListSerialization.data(fromPropertyList: ["signIns": signIns, "settings": settings], format: .binary, options: 0)
     }
 
     /// Of the data of all apps, on both storages.
-    private nonisolated static func folders(_ places: BackupPlaces) -> [String] {
+    nonisolated static func folders(_ places: BackupPlaces) -> [String] {
         ["home/Data/Application", "group/Data/Application"].compactMap(places.url).flatMap { (try? FileManager.default.contentsOfDirectory(atPath: $0.path)) ?? [] }
             .filter { !$0.hasPrefix(".") }
     }
 
-    private nonisolated static func size(of file: URL) -> Int64 {
+    nonisolated static func size(of file: URL) -> Int64 {
         ((try? FileManager.default.attributesOfItem(atPath: file.path))?[.size] as? NSNumber)?.int64Value ?? 0
     }
 
     private nonisolated static func needsRoom(_ bytes: Int64) throws {
+        guard hasRoom(bytes) else { throw String(format: "td.backup.noRoom %@".loc, ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) }
+    }
+
+    nonisolated static func hasRoom(_ bytes: Int64) -> Bool {
         let free = (try? LCPath.docPath.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage ?? .max
-        let needed = bytes + 200 << 20
-        guard free > bytes, free - bytes > 200 << 20 else {
-            log("needs \(needed / 1024 / 1024) MB, free are \(free / 1024 / 1024)")
-            throw String(format: "td.backup.noRoom %@".loc, ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
-        }
+        if free > bytes, free - bytes > 200 << 20 { return true }
+        log("needs \(bytes / 1024 / 1024 + 200) MB, free are \(free / 1024 / 1024)")
+        return false
     }
 
     private static func words(_ error: Error) -> String {
@@ -313,7 +312,7 @@ final class BackupManager: ObservableObject {
                                "TDExtensionsOff", "TDAdList", "TDNotInWidgets", "TDWebsiteToHomeScreen", "TDRestingApps", remindKey]
     private static var stores: [String: UserDefaults] { ["own": .standard, "shared": LCUtils.appGroupUserDefault] }
 
-    private static func settings() -> [String: Any] {
+    static func settings() -> [String: Any] {
         var all: [String: Any] = [:]
         for (name, store) in stores {
             var values: [String: Any] = [:]
@@ -335,16 +334,17 @@ final class BackupManager: ObservableObject {
 
     // MARK: reminding
 
-    /// Two weeks after the last one. iOS keeps it, so it comes even when Tandem isn't opened.
-    private func planReminder() {
+    /// Two weeks after the last one. iOS keeps it, so it comes even when Tandem isn't opened. With backups that make themselves it only comes when they don't.
+    func planReminder() {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [Self.reminder])
-        guard reminds, let last else { return }
+        let isAuto = BackupAuto.shared.isOn
+        guard reminds || isAuto, let last = isAuto ? Date() : last else { return }
         let left = last.addingTimeInterval(14 * 86400).timeIntervalSinceNow
         guard left > 60 else { return }
         let content = UNMutableNotificationContent()
         content.title = "td.backup.remind.title".loc
-        content.body = "td.backup.remind.body".loc
+        content.body = isAuto ? "td.backup.remind.auto".loc : "td.backup.remind.body".loc
         let request = UNNotificationRequest(identifier: Self.reminder, content: content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: left, repeats: false))
         Task {
             _ = try? await center.requestAuthorization(options: [.alert, .sound])
@@ -366,6 +366,8 @@ final class FilePick: NSObject, UIDocumentPickerDelegate {
     static func save(_ file: URL, done: @escaping (URL?) -> Void) { show(UIDocumentPickerViewController(forExporting: [file], asCopy: false), done) }
     /// Any file can be picked: iOS doesn't know this kind, and what is in it is looked at anyway.
     static func open(done: @escaping (URL?) -> Void) { show(UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: true), done) }
+
+    static func folder(done: @escaping (URL?) -> Void) { show(UIDocumentPickerViewController(forOpeningContentTypes: [.folder]), done) }
 
     private static func show(_ picker: UIDocumentPickerViewController, _ done: @escaping (URL?) -> Void) {
         let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)

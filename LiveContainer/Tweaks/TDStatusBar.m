@@ -60,7 +60,7 @@ static uint32_t wanted(id<TDScreen> top) {
 void TDStatusBarStart(TDAppState *state) {
     if(!state) return;
     barTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
-    __block uint64_t pace = NSEC_PER_SEC / 10;
+    __block uint64_t pace = NSEC_PER_SEC / 20;
     __block int looks = 0, seen = 0;
     dispatch_source_set_timer(barTimer, dispatch_time(DISPATCH_TIME_NOW, pace), pace, pace / 5);
     dispatch_source_set_event_handler(barTimer, ^{ @autoreleasepool {
@@ -68,13 +68,16 @@ void TDStatusBarStart(TDAppState *state) {
         @try {
             id<TDScreen> top = topScreen([NSClassFromString(@"UIApplication") valueForKey:@"sharedApplication"]);
             // the second time: it has been drawn by then. Nothing is asked of the app before
-            if(top && ++seen > 1) state->ready = 1;
+            if(top && ++seen > 1 && !state->ready) {
+                state->drawn = NSDate.date.timeIntervalSince1970;
+                state->ready = 1;
+            }
             if(state->ready) state->bar = wanted(top);
         } @catch(NSException *exception) {
             state->bar = 0;
         }
         // often while the app starts (10 seconds at most), hardly ever while nobody sees it
-        uint64_t next = !state->ready && looks < 100 ? NSEC_PER_SEC / 10 : state->hidden ? 2 * NSEC_PER_SEC : NSEC_PER_SEC / 2;
+        uint64_t next = !state->ready && looks < 200 ? NSEC_PER_SEC / 20 : state->hidden ? 2 * NSEC_PER_SEC : NSEC_PER_SEC / 2;
         if(next != pace) {
             pace = next;
             dispatch_source_set_timer(barTimer, dispatch_time(DISPATCH_TIME_NOW, pace), pace, pace / 5);

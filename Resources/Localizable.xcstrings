@@ -194,7 +194,216 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your apps, what is in them, their sign-ins and Tandem’s settings, in one locked file. Open apps are closed for it. What apps only keep for speed (caches) and your Apple account stay out."
+            "value" : "Your apps, what is in them, their sign-ins and Tandem’s settings, in one locked file. Open apps are closed for it. What apps can load again (caches) and your Apple account stay out."
+          }
+        }
+      }
+    },
+    "td.backup.auto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back up by itself"
+          }
+        }
+      }
+    },
+    "td.backup.auto.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once a week, while you use Tandem. No app is closed for it. The last two backups stay in the folder, and every new one is read once to be sure that it works."
+          }
+        }
+      }
+    },
+    "td.backup.auto.password" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At least 8 characters. All of these backups open with it. Tandem doesn’t keep the password, only a key made from it, in this iPhone’s keychain. Keep the password somewhere safe: on another iPhone nobody can open the backups without it. Next you pick the folder, best in iCloud Drive."
+          }
+        }
+      }
+    },
+    "td.backup.auto.folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder"
+          }
+        }
+      }
+    },
+    "td.backup.auto.copying %@ %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copying, %@ of %@. You can go on using Tandem."
+          }
+        }
+      }
+    },
+    "td.backup.auto.waiting %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is busy. The backup goes on when you pause or close it."
+          }
+        }
+      }
+    },
+    "td.backup.auto.waiting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An app is busy. The backup goes on when you pause or close it."
+          }
+        }
+      }
+    },
+    "td.backup.auto.packing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Making the backup. You can go on using Tandem."
+          }
+        }
+      }
+    },
+    "td.backup.auto.last %@ %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@"
+          }
+        }
+      }
+    },
+    "td.backup.auto.tryNow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try now"
+          }
+        }
+      }
+    },
+    "td.backup.auto.again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a password"
+          }
+        }
+      }
+    },
+    "td.backup.auto.inside" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This folder is inside Tandem and would go together with it. Pick one in iCloud Drive, or another folder on your iPhone."
+          }
+        }
+      }
+    },
+    "td.backup.auto.noKey" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS didn’t let Tandem keep the key for your backups. Please try again."
+          }
+        }
+      }
+    },
+    "td.backup.auto.trouble.folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The folder for your backups isn’t there any more. Pick one in Settings, Backup."
+          }
+        }
+      }
+    },
+    "td.backup.auto.trouble.key" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The key for your backups is gone from this iPhone. Enter a password in Settings, Backup."
+          }
+        }
+      }
+    },
+    "td.backup.auto.trouble.cloud" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last backup isn’t in iCloud yet. iCloud may be full. You can pick another folder in Settings, Backup."
+          }
+        }
+      }
+    },
+    "td.backup.auto.trouble.room" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There isn’t enough free space for a backup."
+          }
+        }
+      }
+    },
+    "td.backup.auto.trouble.other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last backup didn’t work. Tandem tries again by itself."
+          }
+        }
+      }
+    },
+    "td.backup.remind.auto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tandem hasn’t made one by itself for two weeks. Settings, Backup shows why."
           }
         }
       }

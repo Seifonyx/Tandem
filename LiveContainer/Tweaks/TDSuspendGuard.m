@@ -14,6 +14,7 @@
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
+#include <sys/sysctl.h>
 #include <sys/xattr.h>
 #include <time.h>
 #include <unistd.h>
@@ -62,6 +63,15 @@ static void markOpenFiles(void) {
     if(state) state->marked = (uint32_t)markedFiles.count;
 }
 
+/// When iOS made this process. 0 when it doesn't say.
+static double bornAt(void) {
+    struct kinfo_proc info;
+    size_t size = sizeof(info);
+    int what[] = { CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid() };
+    if(sysctl(what, 4, &info, &size, NULL, 0) != 0 || size < sizeof(info)) return 0;
+    return info.kp_proc.p_starttime.tv_sec + info.kp_proc.p_starttime.tv_usec / 1e6;
+}
+
 static void openState(void) {
     const char *home = getenv("HOME");
     if(!home) return;
@@ -71,7 +81,7 @@ static void openState(void) {
         void *page = mmap(NULL, sizeof(TDAppState), PROT_READ | PROT_WRITE, MAP_SHARED, file, 0);
         if(page != MAP_FAILED) {
             state = page;
-            *state = (TDAppState){ .magic = TD_APP_STATE_MAGIC, .pid = getpid() };
+            *state = (TDAppState){ .magic = TD_APP_STATE_MAGIC, .pid = getpid(), .born = bornAt(), .begun = NSDate.date.timeIntervalSince1970 };
         }
     }
     close(file);

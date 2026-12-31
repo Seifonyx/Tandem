@@ -584,6 +584,72 @@ check("a finished one isn't taken back", !swap.recover() && !isAt("work") && rea
 write("work2/new/home/Applications/New.app/Info.plist", "newer")
 write("work2/new/group/Tweaks/two.dylib", "x")
 check("one storage missing: nothing changes", (try? BackupSwap(folder: at("work2"), places: BackupPlaces(home: phone.home, group: nil)).run()) == nil && read("home/Applications/New.app/Info.plist") == "new")
+// a backup that makes itself: copied while the apps are used
+do {
+    let source = BackupPlaces(home: at("live/home"), group: at("live/group")), folder = at("live/work")
+    write("live/home/Applications/Vesper.app/Info.plist", "vesper 1")
+    write("live/home/Data/Application/C1/Documents/song.mp3", song)
+    write("live/home/Data/Application/C1/tmp/x", "tmp")
+    write("live/home/Data/Application/C1/Library/WebKit/WebExtensions/Default/a/ContentRuleListAbC123", "half")
+    write("live/home/Data/Application/C1/Library/WebKit/WebExtensions/Default/a/State.plist", "state")
+    write("live/group/Tweaks/one.dylib", "tweak")
+    try FileManager.default.createSymbolicLink(atPath: at("live/home/Data/Application/C1/Documents/link").path, withDestinationPath: source.home.path + "/Data")
+    let snapshot = BackupSnapshot(folder: folder, places: source)
+    check("every app, its data and every tweak is copied as one", snapshot.left() == ["home/Applications/Vesper.app", "home/Data/Application/C1", "group/Tweaks/one.dylib"])
+    let outcomes = try snapshot.left().map { try snapshot.copy($0) }
+    check("they are copied", outcomes.allSatisfy { $0 == .copied } && snapshot.left().isEmpty && read("live/work/home/Data/Application/C1/Documents/song.mp3") == song && !isAt("live/work/home/Data/Application/C1/tmp/x"))
+    check("what WebKit left half written stays out", !isAt("live/work/home/Data/Application/C1/Library/WebKit/WebExtensions/Default/a/ContentRuleListAbC123") && isAt("live/work/home/Data/Application/C1/Library/WebKit/WebExtensions/Default/a/State.plist"))
+    write("live/home/Data/Application/C1/Documents/song.mp3", "changed later")
+    let later = BackupSnapshot(folder: folder, places: source)
+    check("after a new start it goes on with what was copied", later.left().isEmpty && later.copied.count == 3)
+    write("live/home/Data/Application/C2/a.txt", "new")
+    check("an app that came later is copied too", try later.left() == ["home/Data/Application/C2"] && later.copy("home/Data/Application/C2") == .copied)
+
+    let key = try BackupLock.key("correct horse", rounds: 1000, salt: Data(repeating: 7, count: 16))
+    let one = BackupHead(rounds: key.rounds, salt: key.salt, own: Data(repeating: 1, count: 16)), two = BackupHead(rounds: key.rounds, salt: key.salt, own: Data(repeating: 2, count: 16))
+    let entries = later.entries(), bytes = entries.reduce(0) { $0 + $1.size }
+    let about = BackupAbout(made: Date(timeIntervalSince1970: 1_798_000_000), tandem: "4.2.0", apps: [], files: entries.count, bytes: bytes)
+    var part = 0.0, isForward = true
+    let file = at("live/a.tandembackup")
+    try BackupFile.write(to: file, head: one, seal: BackupLock.seal(key, one), about: about, secrets: Data("sign-ins".utf8), entries: entries, from: later.copies, isWhole: true) {
+        isForward = isForward && $0 >= part
+        part = $0
+    }
+    check("its progress goes from start to end", isForward && part == 1)
+    let made = try Data(contentsOf: file), back = try restore(made, into: "live/back")
+    check("the password alone opens it", back.0 == about && back.1 == "sign-ins" && back.2 == entries.count)
+    check("it has the files as they were when they were copied", try read("live/back/home/Data/Application/C1/Documents/song.mp3") == song && read("live/back/home/Data/Application/C2/a.txt") == "new"
+        && FileManager.default.destinationOfSymbolicLink(atPath: at("live/back/home/Data/Application/C1/Documents/link").path) == phone.home.path + "/Data")
+    check("another password doesn't", fault(made, "wrong horse") == .wrongPassword)
+    try BackupFile.write(to: file, head: two, seal: BackupLock.seal(key, two), about: about, secrets: Data("sign-ins".utf8), entries: entries, from: later.copies, isWhole: true) { _ in }
+    let other = try Data(contentsOf: file)
+    check("two with the same password are never locked alike", made.dropFirst(BackupHead.longest + 5).prefix(200) != other.dropFirst(BackupHead.longest + 5).prefix(200))
+    try FileManager.default.removeItem(at: at("live/work/home/Data/Application/C2/a.txt"))
+    check("a copy that isn't whole never becomes a backup", (try? BackupFile.write(to: file, head: one, seal: BackupLock.seal(key, one), about: about, secrets: Data(), entries: entries, from: later.copies, isWhole: true) { _ in }) == nil)
+    later.forget()
+    check("the copies go", !isAt("live/work") && later.left().count == 4)
+
+    // an app that writes all the time while it is copied
+    let isWriting = NSLock()
+    var isOver = false
+    let writer = Thread { while true { isWriting.lock(); let stop = isOver; isWriting.unlock(); if stop { break }; write("live/home/Data/Application/C2/a.txt", UUID().uuidString + String(repeating: "x", count: Int.random(in: 1...9999))) } }
+    for number in 0..<400 { write("live/home/Data/Application/C2/Documents/\(number).txt", "\(number)") }
+    writer.start()
+    Thread.sleep(forTimeInterval: 0.05)
+    let outcome = try later.copy("home/Data/Application/C2")
+    isWriting.lock(); isOver = true; isWriting.unlock()
+    check("an app that is writing is copied another time", outcome == .busy("home/Data/Application/C2/a.txt") && !isAt("live/work/home/Data/Application/C2") && later.left().contains("home/Data/Application/C2"))
+    Thread.sleep(forTimeInterval: 0.2)
+    check("and once it is quiet it is", try later.copy("home/Data/Application/C2") == .copied && read("live/work/home/Data/Application/C2/Documents/7.txt") == "7")
+} catch { check("a backup that makes itself: \(error)", false) }
+let then = Date(timeIntervalSince1970: 1_798_000_000), day: TimeInterval = 86400
+check("one a week, and the first at once", BackupPlan.isDue(last: nil, failed: nil, now: then) && !BackupPlan.isDue(last: then - 6 * day, failed: nil, now: then) && BackupPlan.isDue(last: then - 7 * day, failed: nil, now: then))
+check("after one that didn't work it waits 6 hours", !BackupPlan.isDue(last: nil, failed: then - 3600, now: then) && BackupPlan.isDue(last: nil, failed: then - 7 * 3600, now: then))
+check("a clock that was wrong doesn't stop them", BackupPlan.isDue(last: then + 90 * day, failed: then + 90 * day, now: then))
+check("no name is used twice", BackupPlan.name("2027-01-03", ending: "x") { _ in false } == "Tandem automatic 2027-01-03.x" && BackupPlan.name("2027-01-03", ending: "x") { !$0.contains("3 3") } == "Tandem automatic 2027-01-03 3.x")
+check("the last two stay", BackupPlan.old(["a"]).isEmpty && BackupPlan.old(["a", "b"]).isEmpty && BackupPlan.old(["a", "b", "c"]) == ["a"])
+check("only WebKit's half written files are taken away", SiteRules.isCutOff("ContentRuleListHIqVAZ") && !SiteRules.isCutOff("DeclarativeNetRequestContentRuleList.data") && !SiteRules.isCutOff("ContentRuleList") && !SiteRules.isCutOff("ContentRuleList-a.b.c") && !SiteRules.isCutOff("ContentRuleListAbC12.db"))
+
 do {
     // a link in a backup, and a file that wants to go through it
     let evil = at("evil.tandembackup")
