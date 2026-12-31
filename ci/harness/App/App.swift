@@ -10,7 +10,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 }
 
-final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate, ObservableObject {
     var window: UIWindow?
 
     func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
@@ -24,8 +24,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             ["TDHandleFraction", "TDHandleOnRight", "TDOpenApps", "TDOnScreen"].forEach { UserDefaults.standard.removeObject(forKey: $0) }
         }
         let window = UIWindow(windowScene: scene)
-        let isOther = CommandLine.arguments.contains("-widgets") || CommandLine.arguments.contains("-feed")
-        window.rootViewController = !isOther ? Home() : CommandLine.arguments.contains("-feed") ? FeedScreen() : UIHostingController(rootView: WidgetGallery())
+        let isList = CommandLine.arguments.contains("-apps")
+        let isOther = isList || CommandLine.arguments.contains("-widgets") || CommandLine.arguments.contains("-feed")
+        window.rootViewController = !isOther ? Home() : isList ? UIHostingController(rootView: AppListScreen()) : CommandLine.arguments.contains("-feed") ? FeedScreen() : UIHostingController(rootView: WidgetGallery())
         window.makeKeyAndVisible()
         self.window = window
         if isOther { return }

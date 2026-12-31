@@ -1,0 +1,108 @@
+// What stands above the apps, in LiveContainer's own grid: it has its place, its buttons work, and nothing is left of it when it is gone.
+import XCTest
+
+final class AppListTests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+        app = XCUIApplication()
+        app.launchArguments = ["-apps"]
+        app.launch()
+        XCTAssertTrue(icon("More").waitForExistence(timeout: 10))
+    }
+
+    override func tearDown() { XCUIDevice.shared.orientation = .portrait }
+
+    private func icon(_ name: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch }
+    private var top: CGFloat { icon("More").frame.minY }
+
+    private func picture(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    /// Everything above the apps ends before they begin, and not far before.
+    private func fits(_ rows: Int, line: UInt = #line) {
+        let last = app.buttons["Fail"]
+        XCTAssertTrue(app.staticTexts["Row \(rows)"].waitForExistence(timeout: 3), "no row \(rows)", line: line)
+        XCTAssertFalse(app.staticTexts["Row \(rows + 1)"].exists, line: line)
+        let end = Date(timeIntervalSinceNow: 3)
+        while Date() < end, !(0..<60).contains(top - last.frame.maxY) { usleep(100_000) }
+        XCTAssertTrue((0..<60).contains(top - last.frame.maxY), "the apps begin at \(top), what is above ends at \(last.frame.maxY)", line: line)
+        XCTAssertGreaterThan(app.staticTexts["Updates"].frame.minY, 40, line: line)
+    }
+
+    func testItGrowsAndGoes() {
+        fits(1)
+        picture("apps 1 row")
+        icon("More").tap()
+        fits(2)
+        icon("More").tap()
+        fits(3)
+        picture("apps 3 rows")
+        let full = top
+        icon("None").tap()
+        XCTAssertTrue(app.staticTexts["Row 1"].waitForNonExistence(timeout: 3))
+        let end = Date(timeIntervalSinceNow: 3)
+        while Date() < end, top > full - 150 { usleep(100_000) }
+        XCTAssertLessThan(top, full - 150, "its place is still there")
+        picture("apps nothing above")
+        icon("More").tap()
+        fits(1)
+    }
+
+    func testItsButtonsWork() {
+        icon("More").tap()
+        fits(2)
+        app.buttons["Update 2"].tap()
+        XCTAssertTrue(app.staticTexts["pressed 2"].waitForExistence(timeout: 3))
+        app.buttons["Sheet"].tap()
+        app.buttons["Close the sheet"].tap()
+        XCTAssertTrue(app.buttons["Close the sheet"].waitForNonExistence(timeout: 3))
+        app.buttons["Fail"].tap()
+        app.alerts.buttons["OK"].tap()
+        icon("App 3").tap()
+        XCTAssertTrue(app.staticTexts["pressed 2 App 3"].waitForExistence(timeout: 3))
+    }
+
+    func testItComesThroughTurningScrollingAndOtherPages() {
+        icon("More").tap()
+        fits(2)
+        app.swipeUp()
+        app.swipeUp()
+        app.swipeDown(velocity: .fast)
+        app.swipeDown(velocity: .fast)
+        fits(2)
+        icon("Page").tap()
+        XCTAssertTrue(app.staticTexts["A page"].waitForExistence(timeout: 3))
+        app.navigationBars.buttons.firstMatch.tap()
+        fits(2)
+        app.tabBars.buttons["Settings"].tap()
+        XCTAssertTrue(app.staticTexts["Another page"].waitForExistence(timeout: 3))
+        app.tabBars.buttons["Apps"].tap()
+        fits(2)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        picture("apps sideways")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        fits(2)
+        app.buttons["Update 1"].tap()
+        XCTAssertTrue(app.staticTexts["pressed 1"].waitForExistence(timeout: 3))
+        picture("apps after turning")
+    }
+
+    func testMovingTheApps() {
+        app.buttons["lc.appList.editLayout"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 3))
+        picture("apps can be moved")
+        app.buttons["Done"].tap()
+        fits(1)
+        icon("App 1").press(forDuration: 1)
+        XCTAssertTrue(app.buttons["Run"].waitForExistence(timeout: 3))
+    }
+}

@@ -14,6 +14,12 @@ targets:
     sources:
       - App
       - path: ../../LiveContainerSwiftUI/MultitaskSupport/Stage
+      - path: ../../LiveContainerSwiftUI/Updates/AboveApps.swift
+      - path: ../../LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
+      - path: ../../LiveContainerSwiftUI/Views/AppList/LCAppGridView.swift
+      - path: ../../LiveContainerSwiftUI/Views/AppList/LCAppIconCell.swift
+      - path: ../../LiveContainerSwiftUI/Views/AppList/LCAppGridLayout.swift
+      - path: ../../LiveContainerSwiftUI/Models/LCAppGridOrder.swift
       - path: ../../WidgetShared
       - path: ../../TweakLoader/TDWidgetFeed.m
     settings:
