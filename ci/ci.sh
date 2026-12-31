@@ -104,7 +104,8 @@ else
     echo "$e" | tee -a "$RES/summary.txt"
 fi
 rm -rf build/Tandem.xcarchive build/pack
-[ "$MODE" = yes ] || finish
+# what doesn't build isn't tried either: the free minutes are few
+[ "$MODE" = yes ] && [ -f "$OUT/Tandem.ipa" ] || finish
 else
     say "only the websites were tried: nothing here may be published"
 fi
