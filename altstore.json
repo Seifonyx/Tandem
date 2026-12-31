@@ -17,6 +17,16 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "4.2.0",
+          "buildVersion": "4.2.0",
+          "date": "2026-12-31T13:58:59Z",
+          "localizedDescription": "• Backups by themselves: once a week, while you use Tandem, into a folder you pick. No app is closed for it, the last two stay, and every one is read once to be sure that it works. Settings, Backup.\n• Backups are smaller: what apps can load again stays out.\n• Websites: half written files of the ad blocker no longer pile up. They took hundreds of MB.\n• An app shows as soon as its first screen is there, a little sooner than before.\n\nBuild 1015",
+          "downloadURL": "https://github.com/Seifonyx/Tandem/releases/download/v4.2.0/Tandem.ipa",
+          "size": 35466027,
+          "sha256": "a25e925c6568cc75cbbcba0e2e000fd7e1b2ea878e0dc7b84a96ebb4bb728136",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "4.1.1",
           "buildVersion": "4.1.1",
           "date": "2026-12-30T22:08:21Z",
