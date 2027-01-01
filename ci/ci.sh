@@ -55,6 +55,10 @@ for line in out.splitlines():
 for f in files:
     if f in seen and os.path.isfile(f): os.utime(f, (seen[f], seen[f]))'
 
+# The two extensions Tandem suggests and the real list of ads, for the test that opens a website with them. Beside the build: it only waits for the network.
+{ case "$MODE" in apps|no) ;; *) sh ci/harness/extensions.sh build/extensions > "$RES/extensions.txt" 2>&1 || say "  the real extensions could not be downloaded, so they were not tried" ;; esac; } &
+EXTENSIONS=$!
+
 # 3. The iPhone build, the way LiveContainer makes its own .ipa.
 if [ "$MODE" != sites ] && [ "$MODE" != apps ]; then
 step "iPhone build"
@@ -126,66 +130,55 @@ limit 900 xcodebuild -project ci/harness/StageHarness.xcodeproj -scheme StageHar
     build-for-testing > "$RES/sim-build.txt" 2>&1 < /dev/null || {
         say "switching on a simulator checks: did not build -- FAIL"; errors "$RES/sim-build.txt" | tee -a "$RES/summary.txt"; finish; }
 
-step "simulators"
-# the website app has one of its own, so its tests run beside the others
-PAIR=$(limit 60 xcrun simctl list -j devices available | python3 -c '
-import json, re, subprocess, sys
+step "simulator"
+# one at a time: two that started together were not ready after 7 minutes (Codemagic's M2, 1 January 2027)
+SIM=$(limit 60 xcrun simctl list -j devices available | python3 -c '
+import json, re, sys
 found = []
 for runtime, devices in json.load(sys.stdin)["devices"].items():
     m = re.search(r"iOS-(\d+)-(\d+)", runtime)
     if not m: continue
     for d in devices:
         if d["name"].startswith("iPhone"):
-            found.append(((int(m[1]), int(m[2])), "Pro" in d["name"] and "Max" not in d["name"], d["udid"], d["deviceTypeIdentifier"], runtime))
-if found:
-    best = max(found)
-    print(best[2], subprocess.run(["xcrun", "simctl", "create", "Tandem websites", best[3], best[4]], capture_output=True, text=True).stdout.strip())')
-SIM=${PAIR%% *} SIM2=${PAIR#* }
-[ -n "$SIM" ] && [ -n "$SIM2" ] && [ "$SIM" != "$SIM2" ] || { say "simulator checks: no iPhone on this Mac -- FAIL"; finish; }
-ready() { limit 180 xcrun simctl boot "$1" 2>/dev/null; limit 420 xcrun simctl bootstatus "$1" -b | tail -1; }
-[ "$MODE" = sites ] || ready "$SIM" &
-[ "$MODE" = apps ] || ready "$SIM2" &
+            found.append(((int(m[1]), int(m[2])), "Pro" in d["name"] and "Max" not in d["name"], d["udid"]))
+print(max(found)[2] if found else "")')
+[ -n "$SIM" ] || { say "simulator checks: no iPhone on this Mac -- FAIL"; finish; }
+limit 180 xcrun simctl boot "$SIM" 2>/dev/null; limit 420 xcrun simctl bootstatus "$SIM" -b | tail -1
 # the website the website app opens, with a short film in pieces, as sites send it
-{ [ "$MODE" = apps ] || limit 120 xcrun swift ci/harness/film.swift ci/harness/Site/film.mp4 > "$RES/film.txt" 2>&1 || say "film checks: 0 of 1 right -- FAIL ($(tail -1 "$RES/film.txt" | cut -c1-200))"; } &
-# the two extensions Tandem suggests and the real list of ads, for the test that opens a website with them
-{ [ "$MODE" = apps ] || sh ci/harness/extensions.sh build/extensions > "$RES/extensions.txt" 2>&1 || say "  the real extensions could not be downloaded, so they were not tried"; } &
-wait
+[ "$MODE" = apps ] || limit 120 xcrun swift ci/harness/film.swift ci/harness/Site/film.mp4 > "$RES/film.txt" 2>&1 || say "film checks: 0 of 1 right -- FAIL ($(tail -1 "$RES/film.txt" | cut -c1-200))"
+wait $EXTENSIONS
 # a simulator kept by the keeper would run the last push's tests again
 limit 30 xcrun simctl uninstall "$SIM" io.github.seifonyx.stageharness.uitests.xctrunner 2>/dev/null
 limit 30 xcrun simctl uninstall "$SIM" io.github.seifonyx.stageharness 2>/dev/null
-[ "$MODE" = apps ] || limit 60 xcrun simctl install "$SIM2" "$(ls -d build/sim/Build/Products/*-iphonesimulator/Website.app | head -1)"
+limit 30 xcrun simctl uninstall "$SIM" io.github.seifonyx.tandem.site 2>/dev/null
+limit 60 xcrun simctl install "$SIM" "$(ls -d build/sim/Build/Products/*-iphonesimulator/Website.app | head -1)"
 python3 -m http.server 8765 --directory ci/harness/Site > "$RES/site-server.txt" 2>&1 &
 SERVER=$!
-trap 'kill $SERVER 2>/dev/null; xcrun simctl delete "$SIM2" 2>/dev/null' EXIT
+trap 'kill $SERVER 2>/dev/null' EXIT
 
 step "switching on a simulator"
-# one part of the tests on one simulator: its name, the simulator, which tests
-part() {
-    local name=$1 sim=$2; shift 2
-    limit 1200 xcodebuild test-without-building "$@" -xctestrun "$(ls build/sim/Build/Products/*.xctestrun | head -1)" -destination "id=$sim" \
-        -resultBundlePath "$RES/$name.xcresult" -parallel-testing-enabled NO -test-timeouts-enabled YES \
-        -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 300 \
-        -collect-test-diagnostics never > "$RES/$name-log.txt" 2>&1 < /dev/null
-    # the pictures the tests took
-    limit 60 xcrun xcresulttool export attachments --path "$RES/$name.xcresult" --output-path "$OUT/shots/$name" >/dev/null 2>&1
-    rm -rf "$RES/$name.xcresult"
-}
-rm -rf "$RES"/*.xcresult; mkdir -p "$OUT/shots"
-SITES=StageHarnessUITests/WebsiteTests
+rm -rf "$RES/tests.xcresult"
 case "$MODE" in
-    sites) parts=1; part sites "$SIM2" "-only-testing:$SITES" ;;
-    apps) parts=1; part apps "$SIM" -only-testing:StageHarnessUITests/AppListTests -test-iterations 2 ;;
-    *) parts=2; part sites "$SIM2" "-only-testing:$SITES" & other=$!; part apps "$SIM" "-skip-testing:$SITES"; wait $other ;;
+    sites) which="-only-testing:StageHarnessUITests/WebsiteTests" ;;
+    apps) which="-only-testing:StageHarnessUITests/AppListTests -test-iterations 2" ;;
+    *) which= ;;
 esac
-cat "$RES"/apps-log.txt "$RES"/sites-log.txt > "$RES/uitest-log.txt" 2>/dev/null
+# all of them took 20 minutes on 1 January 2027
+limit 1560 xcodebuild test-without-building $which -xctestrun "$(ls build/sim/Build/Products/*.xctestrun | head -1)" -destination "id=$SIM" \
+    -resultBundlePath "$RES/tests.xcresult" -parallel-testing-enabled NO -test-timeouts-enabled YES \
+    -default-test-execution-time-allowance 90 -maximum-test-execution-time-allowance 120 \
+    -collect-test-diagnostics never > "$RES/uitest-log.txt" 2>&1 < /dev/null
+# the pictures the tests took
+limit 60 xcrun xcresulttool export attachments --path "$RES/tests.xcresult" --output-path "$OUT/shots" >/dev/null 2>&1
+rm -rf "$RES/tests.xcresult"
 passed=$(grep -cE "^Test Case .* passed" "$RES/uitest-log.txt")
 wrong=$(grep -cE "^Test Case .* failed" "$RES/uitest-log.txt")
-if [ "$passed" -gt 0 ] && [ "$wrong" = 0 ] && [ "$(grep -c "TEST EXECUTE SUCCEEDED" "$RES/uitest-log.txt")" = $parts ]; then verdict=PASS; else verdict=FAIL; fi
+if [ "$passed" -gt 0 ] && [ "$wrong" = 0 ] && grep -q "TEST EXECUTE SUCCEEDED" "$RES/uitest-log.txt"; then verdict=PASS; else verdict=FAIL; fi
 say "switching on a simulator checks: $passed of $((passed + wrong)) right -- $verdict"
 grep -E "^Test Case .* (passed|failed)" "$RES/uitest-log.txt" | sed -E "s/^Test Case '-\[[A-Za-z]+\.?[A-Za-z]* ([A-Za-z0-9_]+)\]' /  \1 /" >> "$RES/summary.txt"
 grep -E "error: " "$RES/uitest-log.txt" | awk '!seen[$0]++' | cut -c1-400 | head -30 >> "$RES/summary.txt"
 # what the website app wrote down itself
-cp "$(xcrun simctl get_app_container "$SIM2" io.github.seifonyx.tandem.site data)/Library/Application Support/TandemWebsite/log.txt" "$RES/website-log.txt" 2>/dev/null
+cp "$(xcrun simctl get_app_container "$SIM" io.github.seifonyx.tandem.site data)/Library/Application Support/TandemWebsite/log.txt" "$RES/website-log.txt" 2>/dev/null
 grep -E "last picture|extensions: |back after|advertisement|clear sheet|came to no click" "$RES/website-log.txt" | tail -12
 if [ $verdict != PASS ] && [ "$MODE" != apps ]; then
     tail -25 "$RES/uitest-log.txt"
@@ -194,7 +187,7 @@ fi
 if [ "$MODE" = apps ]; then
     grep "^apps: " "$RES/uitest-log.txt" | tail -4
     # one picture in the log itself, where it can be read without fetching a file
-    python3 - "$OUT/shots/apps" <<'PY'
+    python3 - "$OUT/shots" <<'PY'
 import base64, json, os, subprocess, sys
 folder = sys.argv[1]
 try: tests = json.load(open(os.path.join(folder, "manifest.json"), encoding="utf-8"))

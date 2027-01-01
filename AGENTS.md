@@ -199,7 +199,7 @@ apps open at once, each full screen, with switching the apps never notice; and a
   Xcode 26.6; `ci/appcircle.sh`, not tried yet), Azure Pipelines (1,800 minutes, but only with an Azure subscription). Cirrus CI has closed.
 - Tests: `ci/tests/main.swift` (rules) and `ci/harness` (the real Stage code over stand-in apps, driven by touches; from 4.3 on also the real list of apps).
   An app really running inside Tandem can only be tested on the phone.
-- The website app's tests run on a simulator of their own beside the others (`part` in `ci/ci.sh`).
+- One simulator at a time: two started together on Codemagic's Mac weren't ready after 7 minutes (1 January 2027).
 - Why an app ended on the phone: `pymobiledevice3 crash ls --mobdev2`, then the `LiveProcess-….ips` of that minute.
 
 ## Slate, the owner's keyboard, goes into every .ipa that is installed or released
