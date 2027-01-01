@@ -12,6 +12,8 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - The icon is Tandem's own since 4.0.11 (the owner chose it on 30 December 2026): the dark one, also on a light Home Screen. `ci/icon/make.py` draws it into
   `build/icon`; `dark.png` goes to `AppIcon1024.png`, `AppIconDark1024.png` and `screenshots/`, `tinted.png` to `AppIconDark1024 1.png`.
 - Everything is free: GitHub's standard Macs only.
+- `docs/apps-inside.md` tells whoever builds an app for Tandem how it works (updates, what an app is told, what can't work). A change here that an app can
+  notice goes in there in the same commit. On the owner's PC `D:/Development/Projects/CLAUDE.md` points every project to it.
 
 ## Full screen multitasking (LiveContainerSwiftUI/MultitaskSupport/Stage)
 - `StageLogic.swift`: the rules, no UIKit. `StageManager.swift`: the handle, the pull, the switcher.
