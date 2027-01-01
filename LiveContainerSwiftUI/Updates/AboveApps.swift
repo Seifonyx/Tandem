@@ -49,6 +49,8 @@ final class AboveApps {
         host.rootView = AboveAppsContent { [weak self] in self?.showProblem($0) }
         let wanted = host.sizeThatFits(in: CGSize(width: collection.bounds.width, height: .greatestFiniteMagnitude)).height.rounded(.up)
         guard wanted.isFinite, wanted != height else { return }
+        // the grid keeps the apps where they are, so what is new would be above the top of the screen. Someone who is down among the apps isn't moved
+        let place = collection.contentOffset.y, isSeen = place < max(height, 1) - collection.adjustedContentInset.top
         height = wanted
         let configuration = layout.configuration
         configuration.boundarySupplementaryItems.removeAll { $0.elementKind == Self.kind }
@@ -57,6 +59,16 @@ final class AboveApps {
                 layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(wanted)), elementKind: Self.kind, alignment: .top))
         }
         layout.configuration = configuration
+        guard isSeen else { return }
+        collection.layoutIfNeeded()
+        stay(at: place)
+        // the title bar may have changed its height with it
+        DispatchQueue.main.async { [weak self] in self?.stay(at: place) }
+    }
+
+    private func stay(at place: CGFloat) {
+        guard let collection, !collection.isTracking, !collection.isDecelerating, abs(collection.contentOffset.y - place) > 0.5 else { return }
+        collection.contentOffset.y = place
     }
 
     func view(in collection: UICollectionView, at place: IndexPath) -> UICollectionReusableView {

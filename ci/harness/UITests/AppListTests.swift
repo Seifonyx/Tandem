@@ -31,9 +31,11 @@ final class AppListTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Row \(rows)"].waitForExistence(timeout: 3), "no row \(rows)", line: line)
         XCTAssertFalse(app.staticTexts["Row \(rows + 1)"].exists, line: line)
         let end = Date(timeIntervalSinceNow: 3)
-        while Date() < end, !(0..<60).contains(top - last.frame.maxY) { usleep(100_000) }
+        // under the title bar, not behind it or above the screen
+        let title = app.staticTexts["Updates"], bar = app.navigationBars.firstMatch
+        while Date() < end, !(0..<60).contains(top - last.frame.maxY) || title.frame.minY < bar.frame.maxY - 1 { usleep(100_000) }
         XCTAssertTrue((0..<60).contains(top - last.frame.maxY), "the apps begin at \(top), what is above ends at \(last.frame.maxY)", line: line)
-        XCTAssertGreaterThan(app.staticTexts["Updates"].frame.minY, 40, line: line)
+        XCTAssertGreaterThanOrEqual(title.frame.minY, bar.frame.maxY - 1, line: line)
     }
 
     func testItGrowsAndGoes() {
@@ -55,12 +57,26 @@ final class AppListTests: XCTestCase {
         fits(1)
     }
 
+    /// What appears above while someone is down among the apps doesn't move them.
+    func testSomeoneAmongTheAppsIsNotMoved() {
+        fits(1)
+        app.swipeUp()
+        let some = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'App '")).allElementsBoundByIndex.first { $0.isHittable && $0.frame.minY > 250 }
+        guard let some else { return XCTFail("no app in sight") }
+        let name = some.label, before = some.frame.minY
+        // a tap on an app makes the text above longer by a line or more
+        for _ in 0..<12 { icon(name).tap() }
+        sleep(1)
+        XCTAssertEqual(icon(name).frame.minY, before, accuracy: 4)
+    }
+
     func testItsButtonsWork() {
         icon("More").tap()
         fits(2)
         app.buttons["Update 2"].tap()
         XCTAssertTrue(app.staticTexts["pressed 2"].waitForExistence(timeout: 3))
         app.buttons["Sheet"].tap()
+        XCTAssertTrue(app.buttons["Close the sheet"].waitForExistence(timeout: 5))
         app.buttons["Close the sheet"].tap()
         XCTAssertTrue(app.buttons["Close the sheet"].waitForNonExistence(timeout: 3))
         app.buttons["Fail"].tap()
