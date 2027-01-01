@@ -7,8 +7,8 @@ cd "$(dirname "$0")/.."
 git submodule update -q --init --recursive || { echo "could not fetch the submodules"; exit 1; }
 export BUILD_NO=$(git rev-list --count HEAD)
 echo "Tandem $(sh ci/version.sh) build $BUILD_NO at $(git rev-parse HEAD)"
-# "[sites]" in the last commit's message: the website app only, which takes a third of the minutes. "[apps]": one test of the list of apps, 6 times
-case "$(git log -1 --format=%s)" in *"[sites]"*) MODE=sites ;; *"[apps]"*) MODE=apps ;; *) MODE=yes ;; esac
+# "[sites]" in the last commit's message: the website app only, which takes a third of the minutes. "[try SwitchingTests/testFlickIsEnough 10]": that test, 10 times
+case "$(git log -1 --format=%s)" in *"[sites]"*) MODE=sites ;; *"[try "*) MODE=some; set -- $(git log -1 --format=%s | sed 's/.*\[try \([^]]*\)\].*/\1/'); export ONLY=$1 TIMES=${2:-1} ;; *) MODE=yes ;; esac
 xcodebuild -version; sw_vers -productVersion; sysctl -n hw.ncpu hw.memsize
 
 # each line with its time (UTC). 40 minutes at most, so a hang still ends with its log and leaves free minutes.

@@ -2,7 +2,7 @@
 # Builds Tandem and tests it on one Mac.
 #     bash ci/ci.sh yes   the rules, the iPhone build (Tandem.ipa) and the switching itself on a simulator
 #     bash ci/ci.sh sites the rules and the website app on a simulator only, to find out why a test of it fails
-#     bash ci/ci.sh apps  the rules and the tests of the list of apps, twice, for a fault that comes and goes
+#     ONLY=<class[/test]> TIMES=<n> bash ci/ci.sh some   the rules and those tests, n times, for a fault that comes and goes
 #     bash ci/ci.sh no    the rules and the iPhone build (tested already, or [quick])
 # Each check prints "<name> checks: X of Y right -- PASS" (or FAIL); those lines, and any build errors, go to
 # build/out/results/summary.txt. Exits 1 if anything failed.
@@ -56,11 +56,11 @@ for f in files:
     if f in seen and os.path.isfile(f): os.utime(f, (seen[f], seen[f]))'
 
 # The two extensions Tandem suggests and the real list of ads, for the test that opens a website with them. Beside the build: it only waits for the network.
-{ case "$MODE" in apps|no) ;; *) sh ci/harness/extensions.sh build/extensions > "$RES/extensions.txt" 2>&1 || say "  the real extensions could not be downloaded, so they were not tried" ;; esac; } &
+{ case "$MODE" in some|no) ;; *) sh ci/harness/extensions.sh build/extensions > "$RES/extensions.txt" 2>&1 || say "  the real extensions could not be downloaded, so they were not tried" ;; esac; } &
 EXTENSIONS=$!
 
 # 3. The iPhone build, the way LiveContainer makes its own .ipa.
-if [ "$MODE" != sites ] && [ "$MODE" != apps ]; then
+if [ "$MODE" != sites ] && [ "$MODE" != some ]; then
 step "iPhone build"
 t0=$(date +%s)
 PB=/usr/libexec/PlistBuddy
@@ -112,7 +112,7 @@ rm -rf build/Tandem.xcarchive build/pack
 # what doesn't build isn't tried either: the free minutes are few
 [ "$MODE" = yes ] && [ -f "$OUT/Tandem.ipa" ] || finish
 else
-    say "only the $MODE were tried: nothing here may be published"
+    say "only ${ONLY:-the websites} tried: nothing here may be published"
 fi
 
 # 4. The switching on a simulator: Tandem's own code, moved by real drags and taps.
@@ -145,7 +145,7 @@ print(max(found)[2] if found else "")')
 [ -n "$SIM" ] || { say "simulator checks: no iPhone on this Mac -- FAIL"; finish; }
 limit 180 xcrun simctl boot "$SIM" 2>/dev/null; limit 420 xcrun simctl bootstatus "$SIM" -b | tail -1
 # the website the website app opens, with a short film in pieces, as sites send it
-[ "$MODE" = apps ] || limit 120 xcrun swift ci/harness/film.swift ci/harness/Site/film.mp4 > "$RES/film.txt" 2>&1 || say "film checks: 0 of 1 right -- FAIL ($(tail -1 "$RES/film.txt" | cut -c1-200))"
+[ "$MODE" = some ] || limit 120 xcrun swift ci/harness/film.swift ci/harness/Site/film.mp4 > "$RES/film.txt" 2>&1 || say "film checks: 0 of 1 right -- FAIL ($(tail -1 "$RES/film.txt" | cut -c1-200))"
 wait $EXTENSIONS
 # a simulator kept by the keeper would run the last push's tests again
 limit 30 xcrun simctl uninstall "$SIM" io.github.seifonyx.stageharness.uitests.xctrunner 2>/dev/null
@@ -160,7 +160,7 @@ step "switching on a simulator"
 rm -rf "$RES/tests.xcresult"
 case "$MODE" in
     sites) which="-only-testing:StageHarnessUITests/WebsiteTests" ;;
-    apps) which="-only-testing:StageHarnessUITests/AppListTests -test-iterations 2" ;;
+    some) which="-only-testing:StageHarnessUITests/$ONLY -test-iterations $TIMES" ;;
     *) which= ;;
 esac
 # all of them took 20 minutes on 1 January 2027
@@ -180,11 +180,11 @@ grep -E "error: " "$RES/uitest-log.txt" | awk '!seen[$0]++' | cut -c1-400 | head
 # what the website app wrote down itself
 cp "$(xcrun simctl get_app_container "$SIM" io.github.seifonyx.tandem.site data)/Library/Application Support/TandemWebsite/log.txt" "$RES/website-log.txt" 2>/dev/null
 grep -E "last picture|extensions: |back after|advertisement|clear sheet|came to no click" "$RES/website-log.txt" | tail -12
-if [ $verdict != PASS ] && [ "$MODE" != apps ]; then
+if [ $verdict != PASS ] && [ "$MODE" != some ]; then
     tail -25 "$RES/uitest-log.txt"
     echo "--- the website app's log"; grep -E "extension|ad blocker" "$RES/website-log.txt" | cut -c1-900 | tail -40
 fi
-if [ "$MODE" = apps ]; then
+if [ "$MODE" = some ]; then
     grep "^apps: " "$RES/uitest-log.txt" | tail -4
     # one picture in the log itself, where it can be read without fetching a file
     python3 - "$OUT/shots" <<'PY'
