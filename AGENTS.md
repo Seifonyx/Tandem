@@ -12,6 +12,8 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - The icon is Tandem's own since 4.0.11 (the owner chose it on 30 December 2026): the dark one, also on a light Home Screen. `ci/icon/make.py` draws it into
   `build/icon`; `dark.png` goes to `AppIcon1024.png`, `AppIconDark1024.png` and `screenshots/`, `tinted.png` to `AppIconDark1024 1.png`.
 - Everything is free: GitHub's standard Macs only.
+- `docs/apps-inside.md` tells whoever builds an app for Tandem how it works (updates, what an app is told, what can't work). A change here that an app can
+  notice goes in there in the same commit. On the owner's PC `D:/Development/Projects/CLAUDE.md` points every project to it.
 
 ## Full screen multitasking (LiveContainerSwiftUI/MultitaskSupport/Stage)
 - `StageLogic.swift`: the rules, no UIKit. `StageManager.swift`: the handle, the pull, the switcher.
@@ -188,7 +190,7 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - GitHub has refused Tandem's Actions since 26 December 2026 ("Actions has been disabled for this repository"). Until that ends,
   Codemagic builds it: `codemagic.yaml` runs `ci/codemagic.sh`, which is `ci/ci.sh` without the check runs. Started by hand on
   codemagic.io (250 free minutes a month, billing stays off); its log ends with the PASS/FAIL lines, and `Tandem.ipa` and
-  `results.zip` are its artifacts. `[sites]` in the last commit's message tries only the website app, `[apps]` only the list of apps (with a picture in the log),
+  `results.zip` are its artifacts. `[sites]` in the last commit's message tries only the website app, `[try SwitchingTests/testFlickIsEnough 10]` one test or class so many times (with a picture in the log),
   for finding a fault cheaply. In use again since 1 January 2027, when its minutes began anew; a full run took 29 minutes that day. It has no GitHub token, so it publishes nothing.
 - Bitrise is the second one since 30 December 2026: `bitrise.yml`, the same `ci/codemagic.sh`. Without a card it is 6 builds in all, and one that was
   cancelled counts too. One at a time: a second one started beside a running one was thrown away ("credits exhausted"). The 6 were used up on 30 December 2026. Pay-As-You-Go stays off.
