@@ -66,12 +66,21 @@ final class UpdateManager: ObservableObject {
         await UpdaterCopy.planWarnings()
     }
 
-    /// In the moment iOS gave (UpdateBackground).
-    func updateInBackground() async {
+    /// In the moment iOS or the daily renewal gave (UpdateBackground).
+    /// - nobodyIsThere: an app that waits behind Tandem untouched may end for its update. It opens again when it is next on screen.
+    func updateInBackground(nobodyIsThere: Bool = false) async {
         // one that was under way when Tandem was left goes on now
         while isInstallingAutomatic, !Task.isCancelled { try? await Task.sleep(nanoseconds: 500_000_000) }
         await check()
+        if nobodyIsThere { await endForUpdates() }
         await installAutomatic()
+    }
+
+    private func endForUpdates() async {
+        guard #available(iOS 16.0, *), UserDefaults.standard.bool(forKey: Self.automaticKey) else { return }
+        let open = updates.filter { $0.found.isAutomatic && !failed.contains($0.id) && isRunning($0.app) && StageManager.shared.endForUpdate($0.id) }.map(\.app)
+        // its process is ended after 3 seconds if it doesn't go by itself
+        for _ in 0..<20 where open.contains(where: { isRunning($0) }) { try? await Task.sleep(nanoseconds: 250_000_000) }
     }
 
     /// After a link was added.
@@ -232,11 +241,12 @@ final class UpdateManager: ObservableObject {
         // of an app that only gets new files, the version is that of those files
         let origin = update.found.entry.files.isEmpty ? nil : UpdateOrigin(update.app.appInfo.updateOrigin)
         let what = "\(update.app.displayName) \(origin?.version ?? update.app.version) to \(update.found.entry.version)"
+        let began = Date()
         log("updating \(what), \(update.found.isAutomatic ? "from its own source" : "offered")")
         do {
             try await UpdateInstaller.install(update, onlyWiFi: onlyWiFi, isRunning: isRunning)
             updates.removeAll { $0.id == update.id }
-            log("updated \(what)")
+            log("updated \(what)\(String(format: ", in %.0f s", Date().timeIntervalSince(began)))")
             return true
         } catch {
             if canWait(error) {
@@ -341,6 +351,7 @@ struct UpdatesSection: View {
         OwnInstallRow()
         RenewalRow()
         BackupTroubleRow()
+        BackupOfferRow(onProblem: onProblem)
         if !manager.updates.isEmpty || manager.own != nil || !unlinked.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {

@@ -199,6 +199,50 @@
         }
       }
     },
+    "td.backup.offer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your apps have no backup yet"
+          }
+        }
+      }
+    },
+    "td.backup.offer.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tandem can make one every week by itself, locked with your password, into a folder you pick. Later you find it in Settings, Backup."
+          }
+        }
+      }
+    },
+    "td.backup.offer.yes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up"
+          }
+        }
+      }
+    },
+    "td.backup.offer.no" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No thanks"
+          }
+        }
+      }
+    },
     "td.backup.auto" : {
       "extractionState" : "manual",
       "localizations" : {

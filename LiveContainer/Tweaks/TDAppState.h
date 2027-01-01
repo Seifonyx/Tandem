@@ -41,6 +41,9 @@ typedef struct {
     /// How it started, in seconds since 1970: iOS made its process, Tandem's part in it ran, the app was loaded with its tweaks, its first
     /// screen was up. 0 while it isn't that far.
     double born, begun, loaded, drawn;
+    /// What iOS counts as its memory, in MB: the largest go first when it runs short.
+    uint32_t memory;
+    uint32_t unused;
 } TDAppState;
 
 #endif

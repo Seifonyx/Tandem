@@ -32,6 +32,7 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - An app that starts has its card over it (`cover`) until it says in `.tandem-state` that its first screen is up (`ready`), 6 seconds at
   most. `StageServices` keeps that page mapped while the app is open, and clears it before each start (`startedAnew`). Tandem writes
   `hidden` in it, so an app nobody sees looks at its status bar every 2 seconds instead of twice a second.
+- Why iOS ends an app while Tandem is away isn't known: `lastExitContext` says nothing (16 of 16 times `unknown`). From 4.4 on the log says how much memory it used when it was last alive.
 - `TDLaunchChoice.h`: an app asked for by LaunchAppExtension (Shortcuts) or the share sheet while Tandem isn't running used to be started in Tandem's place by
   `LCBootstrap`, so without the handle. In full screen mode Tandem starts and the link opens it inside (`stage: ... it opens inside` in the log).
 - `TDNowPlaying.m`, in every open app: tells iOS that what plays belongs to Tandem. An app goes by its own name (com.spotify.client), which isn't installed, so a
@@ -62,6 +63,10 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - `UpdateBackground.swift`: a BGProcessingTask (`io.github.seifonyx.tandem.updates`, also in Info.plist) on power and
   network, asked for each time Tandem goes to the background, and the notification of what was updated. iOS never runs it
   after Tandem was closed in the app switcher, nor with Background App Refresh off. The log says `background: ...`.
+- From 4.4 on the moment that counts is the daily renewal by Shortcuts: iOS was asked 161 times up to 1 January 2027 and never gave one. When the updater is done,
+  `RefreshHandler.giveMoment` posts a `Progress`, `UpdateBackground.followRenewals` takes it, and the shortcut waits up to 25 seconds for it. What is left after that has iOS's half
+  minute, then waits until Tandem is opened. `StageManager.endForUpdate` ends an app that waited untouched for an hour and plays nothing: its card stays, as when iOS ends it.
+  The log says `background: after the renewal`, `updated Lumen ... in 9 s`, `done after 12 s`. How long iOS lets a shortcut run isn't known: read it there.
 - Tandem can't replace itself: its own source is read too, and the button opens the updater inside (`updateTandem`, from 4.1.1), or AltStore when there is none.
 - Each app installed from a source remembers it (`TDUpdateOrigin` in its LCAppInfo.plist). Only that source's entry of
   the same name updates it unasked. Every other match is offered: a source can carry a different build under the same ID.

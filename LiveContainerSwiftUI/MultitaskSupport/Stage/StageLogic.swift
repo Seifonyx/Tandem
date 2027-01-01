@@ -108,6 +108,8 @@ struct StageLastSeen {
     var isPlaying = false
     /// How many of its files iOS lets it keep locked while it is paused.
     var files = 0
+    /// In MB, when it was last alive.
+    var memory = 0
 }
 
 /// What happens to an app's place after its process ended without being closed here.
@@ -171,6 +173,11 @@ enum StageRest {
     static func begins(hiddenFor: TimeInterval, patience: TimeInterval, isPlaying: Bool?, says: Bool, isSound: Bool, isSoundKnown: Bool) -> Bool {
         guard hiddenFor >= patience, isPlaying == false else { return false }
         return !isSound || (says && isSoundKnown)
+    }
+
+    /// Whether an app may end for its update while Tandem is away. Only what iOS could do to it at any moment as well: it keeps its card and opens again.
+    static func mayEnd(awayFor: TimeInterval, isPlaying: Bool?, says: Bool, canReopen: Bool) -> Bool {
+        awayFor >= 3600 && isPlaying == false && says && canReopen
     }
 }
 

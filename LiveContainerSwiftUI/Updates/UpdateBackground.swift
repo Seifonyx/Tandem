@@ -4,7 +4,7 @@
 //
 //  Updates while Tandem isn't open. iOS picks the moment, usually when the iPhone is charging, and may not pick any: the
 //  look when Tandem comes on screen stays. iOS never does it after Tandem was closed in the app switcher, until it is
-//  opened again.
+//  opened again. In practice it never did, so the daily renewal by Shortcuts (SideStoreSupport/SideStore.swift) is the moment that counts.
 //
 
 import BackgroundTasks
@@ -32,6 +32,27 @@ enum UpdateBackground {
         // nothing is left waiting while Tandem is open: an app that runs in its place couldn't answer
         center.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: identifier)
+        }
+    }
+
+    /// After every renewal nobody watches. Apart from `register`, which is over when iOS refuses its own way.
+    static func followRenewals() {
+        NotificationCenter.default.addObserver(forName: Notification.Name("io.github.seifonyx.tandem.renewed"), object: nil, queue: nil) { note in
+            // without Wi-Fi the renewal is on its way to Airplane Mode, and apps are too large
+            guard let moment = note.object as? Progress, UserDefaults.standard.bool(forKey: UpdateManager.automaticKey), PhoneLink.hasWiFi else { return }
+            moment.totalUnitCount = 1
+            Task { @MainActor in
+                defer { moment.completedUnitCount = 1 }
+                // on screen it looks by itself
+                guard UIApplication.shared.applicationState != .active else { return }
+                // what isn't done when the shortcut is over has half a minute more
+                let extra = ExtraTime()
+                defer { extra.giveBack() }
+                let began = Date()
+                log("after the renewal")
+                await UpdateManager.shared.updateInBackground(nobodyIsThere: true)
+                log(String(format: "done after %.0f s", Date().timeIntervalSince(began)))
+            }
         }
     }
 

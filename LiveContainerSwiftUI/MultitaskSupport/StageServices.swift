@@ -50,7 +50,7 @@ import UIKit
         return StageLastSeen(
             alive: Date(timeIntervalSince1970: state.alive),
             background: state.background > 0 ? Date(timeIntervalSince1970: state.background) : nil,
-            isPlaying: state.playing != 0, files: Int(state.marked))
+            isPlaying: state.playing != 0, files: Int(state.marked), memory: Int(state.memory))
     }
 
     /// What the app in this container last wrote down.

@@ -448,6 +448,9 @@ check("an app rests after a while, not at once", rests() && !rests(10))
 check("what plays never rests, nor one that hasn't said", !rests(playing: true) && !rests(playing: nil))
 check("a sound nobody claims keeps all of them going", !rests(sound: true) && rests(sound: true, known: true))
 check("a website can't say whether it plays, so it only rests in silence", !rests(says: false, sound: true, known: true) && rests(says: false))
+func ends(_ away: Double = 7200, playing: Bool? = false, says: Bool = true, can: Bool = true) -> Bool { StageRest.mayEnd(awayFor: away, isPlaying: playing, says: says, canReopen: can) }
+check("an app nobody touched for an hour may end for its update", ends() && !ends(1800))
+check("never one that plays, can't say so, or couldn't open again", !ends(playing: true) && !ends(playing: nil) && !ends(says: false) && !ends(can: false))
 
 // the line about renewals
 let nowIs = Date(timeIntervalSince1970: 1_798_000_000)

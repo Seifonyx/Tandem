@@ -55,6 +55,8 @@ final class BackupAuto: ObservableObject {
     @Published private(set) var trouble = UserDefaults.standard.string(forKey: troubleKey).flatMap({ Trouble(rawValue: $0) }) {
         didSet { UserDefaults.standard.set(trouble?.rawValue, forKey: Self.troubleKey) }
     }
+    /// Above the apps until it is on or the person said no, once.
+    @Published private(set) var isOffered = UserDefaults.standard.data(forKey: folderKey) == nil && !UserDefaults.standard.bool(forKey: "TDBackupOffered")
     @Published private(set) var folderName = UserDefaults.standard.string(forKey: nameKey) ?? ""
     @Published private(set) var last = UserDefaults.standard.object(forKey: lastKey) as? Date
     @Published private(set) var lastSize = Int64(UserDefaults.standard.integer(forKey: sizeKey))
@@ -76,9 +78,15 @@ final class BackupAuto: ObservableObject {
         guard BackupKeyStore.save(key) else { throw "td.backup.auto.noKey".loc }
         use(folder, bookmark)
         isOn = true
+        stopOffering()
         log("on, into \(folder.lastPathComponent)")
         BackupManager.shared.planReminder()
         begin(after: 1)
+    }
+
+    func stopOffering() {
+        isOffered = false
+        UserDefaults.standard.set(true, forKey: "TDBackupOffered")
     }
 
     func change(_ folder: URL) async throws {
@@ -391,6 +399,49 @@ struct BackupTroubleRow: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal)
             .padding(.top, 8)
+        }
+    }
+}
+
+/// Once, above the apps: nothing else tells that Tandem can do it.
+struct BackupOfferRow: View {
+    let onProblem: (String) -> Void
+    @ObservedObject private var auto = BackupAuto.shared
+    @ObservedObject private var model = DataManager.shared.model
+    @State private var asks = false
+    @State private var password: String?
+
+    var body: some View {
+        if auto.isOffered, !auto.isOn, !model.apps.isEmpty, model.multiLCStatus != 2 {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Image(systemName: "externaldrive.badge.plus").font(.title3).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("td.backup.offer".loc).font(.headline)
+                        Text("td.backup.offer.about".loc).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                HStack(spacing: 12) {
+                    Button("td.backup.offer.yes".loc) { asks = true }.buttonStyle(.borderedProminent)
+                    Button("td.backup.offer.no".loc) { auto.stopOffering() }.buttonStyle(.bordered)
+                }
+                .buttonBorderShape(.capsule)
+            }
+            .padding(.horizontal)
+            .padding(.top)
+            .sheet(isPresented: $asks, onDismiss: {
+                // not before the password's page is gone: iOS's window would go with it
+                guard let chosen = password else { return }
+                password = nil
+                FilePick.folder { folder in
+                    guard let folder else { return }
+                    Task { do { try await auto.turnOn(chosen, folder) } catch { onProblem(error.localizedDescription) } }
+                }
+            }) {
+                BackupPasswordView(isNew: true, title: "td.backup.auto".loc, about: "td.backup.auto.password".loc) { password = $0 }
+            }
         }
     }
 }

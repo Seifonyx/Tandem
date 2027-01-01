@@ -71,6 +71,7 @@ public final class AppSceneViewController: UIViewController {
     var workSoFar: Double? { 1 }
     private(set) var isResting = false
     func setResting(_ rests: Bool) { isResting = rests }
+    func terminate() {}
 }
 
 /// The inside of a stand-in app.

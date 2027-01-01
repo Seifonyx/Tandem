@@ -2,6 +2,13 @@
 
 The top heading is the version the next build ships as (ci/version.sh). One line per change, in plain words.
 
+## 4.4.0
+- Your apps update in the morning, right after the daily renewal by Shortcuts, without Tandem being opened. On Wi-Fi only. One that waited untouched for an hour and plays nothing closes for it and opens again when you go back to it.
+- Above your apps Tandem offers once to make a backup every week by itself.
+- The list of apps is back, beside the grid: tap the button at the top right. It can be sorted by name, by when you installed an app, or by when you last opened it. From LiveContainer.
+- An app's settings show its version. From LiveContainer.
+- Apps can reach addresses without https again. From LiveContainer.
+
 ## 4.3.0
 - Your apps are a grid of icons, like on the Home Screen. Tap to open, hold for everything else. The grid button above lets you move them, and Settings has the number of columns. From LiveContainer.
 - You choose which pages are at the bottom, in which order, and which one Tandem starts on. From LiveContainer.

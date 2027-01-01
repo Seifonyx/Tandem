@@ -217,7 +217,7 @@ struct BackupView: View {
     }
 }
 
-private struct BackupPasswordView: View {
+struct BackupPasswordView: View {
     let isNew: Bool
     var title = "td.backup.make".loc
     var about = "td.backup.password.about".loc

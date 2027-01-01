@@ -11,6 +11,7 @@
 //  is marked within seconds, once, and the mark stays with the file.
 //
 @import Foundation;
+#include <mach/mach.h>
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -72,6 +73,13 @@ static double bornAt(void) {
     return info.kp_proc.p_starttime.tv_sec + info.kp_proc.p_starttime.tv_usec / 1e6;
 }
 
+static uint32_t memoryInMB(void) {
+    task_vm_info_data_t info;
+    mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+    if(task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count) != KERN_SUCCESS) return 0;
+    return (uint32_t)(info.phys_footprint >> 20);
+}
+
 static void openState(void) {
     const char *home = getenv("HOME");
     if(!home) return;
@@ -113,6 +121,7 @@ void TDSuspendGuardStart(void) {
         if(state) {
             state->alive = NSDate.date.timeIntervalSince1970;
             state->playing = isPlaying();
+            state->memory = memoryInMB();
             state->work = clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID) / 1e9;
         }
     } });

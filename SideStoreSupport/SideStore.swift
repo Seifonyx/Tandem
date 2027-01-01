@@ -158,10 +158,15 @@ class RefreshHandler: NSObject, RefreshServer {
         }
         self.client?.refreshAllApps(withIdentifier: identifier, mangledTypeName: mangledName)
         
-        try await withUnsafeThrowingContinuation { c in
-            self.c = c
+        do {
+            try await withUnsafeThrowingContinuation { c in
+                self.c = c
+            }
+        } catch {
+            await giveMoment()
+            throw error
         }
-        
+        await giveMoment()
 
         if let ext {
             // kill sidestore so it won't stay in the background #1821
@@ -173,6 +178,21 @@ class RefreshHandler: NSObject, RefreshServer {
         
     }
     
+    /// Tandem: iOS never gives it a moment for its apps' updates (161 times asked for, none given, 25 December 2026 to 1 January 2027), but the daily
+    /// shortcut runs it. So the updates go right after the renewal (UpdateBackground.swift), before the shortcut is over and iOS pauses Tandem.
+    private func giveMoment() async {
+        let moment = Progress(totalUnitCount: 0)
+        // whoever takes it says so at once
+        NotificationCenter.default.post(name: Notification.Name("io.github.seifonyx.tandem.renewed"), object: moment)
+        guard moment.totalUnitCount > 0 else { return }
+        // a shortcut that gets on may take its time, one that stands still is ended
+        progress?.totalUnitCount = 200
+        for _ in 0..<100 where moment.completedUnitCount == 0 {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            progress?.completedUnitCount += 1
+        }
+    }
+
     func updateProgress(_ value: Double) {
         progress?.completedUnitCount = Int64(value*100)
     }

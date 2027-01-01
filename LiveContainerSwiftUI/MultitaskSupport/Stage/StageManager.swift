@@ -97,6 +97,7 @@ import UIKit
     private var isAskingForSound = false
     private var isAway = false
     private var returned: Date?
+    private var wentAway: Date?
     /// Opened again at the start and not yet proven to stay open: not on screen again if Tandem ends before it is.
     private var unproven: String?
     /// Goes into the small window as soon as it fills the screen.
@@ -882,6 +883,7 @@ import UIKit
 
     @objc private func left() {
         isAway = true
+        wentAway = Date()
         tell("io.github.seifonyx.tandem.left")
         save()
         for uuid in order.recents { log("left with \(describe(.app(uuid)))\(apps[uuid]?.isAsleep == true ? ", asleep" : "")\(order.current == uuid ? ", on screen" : "")\(apps[uuid]?.controller?.appSceneVC?.playerNote ?? "")") }
@@ -899,6 +901,21 @@ import UIKit
             guard let self, self.phase == .resting else { return }
             if let current = self.order.current, let app = self.apps[current], app.isAsleep { self.reopen(app) }
         }
+    }
+
+    /// For an update while nobody is there (UpdateManager). `appExited` then finds it ended while Tandem was away, so its card stays.
+    func endForUpdate(_ bundle: String) -> Bool {
+        let open = apps.values.filter { $0.bundle == bundle && !$0.isAsleep }
+        guard isAway, let wentAway, !open.isEmpty, open.allSatisfy({ app in
+            guard let scene = app.controller?.appSceneVC, app.uuid != order.floating else { return false }
+            return StageRest.mayEnd(awayFor: Date().timeIntervalSince(wentAway), isPlaying: scene.isPlaying, says: scene.saysWhenItPlays,
+                                    canReopen: reopening?.remembers(bundle) == true)
+        }) else { return false }
+        for app in open {
+            log("\(app.name) ends for its update, it opens again when it is next on screen")
+            app.controller?.appSceneVC?.terminate()
+        }
+        return true
     }
 
     /// To the open websites (WebsiteApp/Awake.swift): an app inside Tandem isn't told by iOS that Tandem was left.
@@ -931,6 +948,7 @@ import UIKit
             parts.append(seen.background.map { "told of the background \(Self.clock.string(from: $0))" } ?? "never told of the background")
             parts.append("playing: \(seen.isPlaying)")
             parts.append("files that may stay locked: \(seen.files)")
+            parts.append("it used \(seen.memory) MB")
         }
         parts.append(end == .asleep ? "keeps its card" : "gone")
         log(parts.joined(separator: ", "))

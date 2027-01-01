@@ -16,6 +16,7 @@ enum PhoneLink {
     }
 
     static var isOff: Bool { isOff(addresses()) }
+    static var hasWiFi: Bool { addresses().contains { $0.name == "en0" && !$0.address.hasPrefix("169.254.") } }
 
     private static func addresses() -> [(name: String, address: String)] {
         var found: [(name: String, address: String)] = [], first: UnsafeMutablePointer<ifaddrs>?
