@@ -96,8 +96,29 @@ final class AppListTests: XCTestCase {
         picture("apps after turning")
     }
 
+    private func choose(_ what: String) {
+        app.buttons["lc.appList.layout"].firstMatch.tap()
+        XCTAssertTrue(app.buttons[what].waitForExistence(timeout: 3), what)
+        app.buttons[what].tap()
+    }
+
+    func testAsAList() {
+        choose("lc.appList.layout.list")
+        let run = app.buttons["lc.appBanner.run"].firstMatch
+        XCTAssertTrue(run.waitForExistence(timeout: 3))
+        fits(1)
+        run.tap()
+        fits(2)
+        app.buttons["Update 2"].tap()
+        XCTAssertTrue(app.staticTexts["pressed 2"].waitForExistence(timeout: 3))
+        picture("apps as a list")
+        choose("lc.appList.layout.grid")
+        XCTAssertTrue(run.waitForNonExistence(timeout: 3))
+        fits(2)
+    }
+
     func testMovingTheApps() {
-        app.buttons["lc.appList.editLayout"].firstMatch.tap()
+        choose("lc.appList.editLayout")
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 3))
         picture("apps can be moved")
         app.buttons["Done"].tap()

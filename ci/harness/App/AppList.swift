@@ -8,6 +8,9 @@ struct AppListScreen: View {
     @StateObject private var scene = SceneDelegate()
     @StateObject private var downloads = DownloadHelper()
 
+    // each test begins with the grid
+    init() { LCUtils.appGroupUserDefault.removeObject(forKey: "LCAppListLayout") }
+
     var body: some View {
         TabView {
             LCAppListView().ignoresSafeArea(.container).tabItem { Label("Apps", systemImage: "square.stack.3d.up.fill") }
@@ -80,14 +83,23 @@ final class DataManager {
     let model = SharedModel()
 }
 
-@MainActor protocol LCAppModelDelegate: AnyObject { func closeNavigationView() }
+@MainActor protocol LCAppModelDelegate: AnyObject {
+    func appDidLaunch()
+    func closeNavigationView()
+}
+
+struct LCContainer { let name = "Default" }
 
 final class LCAppModel: NSObject, ObservableObject {
     let displayName: String
     let appInfo: LCAppInfo
     @Published var isSigningInProgress = false
     @Published var signProgress = 0.0
-    let isAppRunning = false, uiIsShared = false, uiIsJITNeeded = false, uiIs32bit = false, uiIsLocked = false
+    @Published var isAppRunning = false
+    @Published var uiSelectedContainer: LCContainer? = LCContainer()
+    @Published var uiRemark: String?
+    let version = "1.0"
+    let uiIsShared = false, uiIsJITNeeded = false, uiIs32bit = false, uiIsLocked = false
     weak var delegate: LCAppModelDelegate?
     var bundleIdentifier: String { displayName }
     init(_ name: String) {
@@ -97,7 +109,12 @@ final class LCAppModel: NSObject, ObservableObject {
     }
 }
 
-extension LCAppInfo { var relativeBundlePath: String! { name } }
+extension LCAppInfo {
+    var relativeBundlePath: String! { name }
+    var installationDate: Date? { nil }
+    var lastLaunched: Date? { nil }
+    func bundlePath() -> String! { name }
+}
 
 enum BuiltInSideStoreAppInfo { static let shared = LCAppInfo(name: "Updater") }
 

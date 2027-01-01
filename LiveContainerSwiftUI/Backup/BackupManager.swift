@@ -327,7 +327,7 @@ final class BackupManager: ObservableObject {
 
     /// What the person chose. Nothing that belongs to this one phone or installation: no certificate, team or bookmarks.
     private static let kept = ["LCMultitaskMode", "LCLaunchInMultitaskMode", "LCLaunchMultitaskMaximized", "LCMultitaskBottomWindowBar", "LCMaxOneAppOnStage", "LCAutoEndPiP",
-                               "LCHideCollapsedDock", "LCDockWidth", "LCAppGridOrder", "LCHiddenAppGridOrder", "LCIconColumns", "LCTabOrder", "LCHiddenTabs", "LCStartupTab", "LCFrameShortcutIcons", "LCStrictHiding", "LCRedirectURLToHost",
+                               "LCHideCollapsedDock", "LCDockWidth", "LCAppGridOrder", "LCHiddenAppGridOrder", "LCIconColumns", "LCAppListLayout", "LCAppListSortOrder", "LCTabOrder", "LCHiddenTabs", "LCStartupTab", "LCFrameShortcutIcons", "LCStrictHiding", "LCRedirectURLToHost",
                                "LCRestartTerminatedApp", "LCSkipTerminatedScreen", "LCSwitchAppWithoutAsking", "LCOpenWebPageWithoutAsking", "LCKeepSelectedWhenQuit",
                                "LCAltStoreSourceURLs", "darkModeIcon", "dynamicColors", "TDHandleFraction", "TDHandleOnRight", "TDUpdateAutomatically", "TDHomeScreenApps",
                                "TDExtensionsOff", "TDAdList", "TDNotInWidgets", "TDWebsiteToHomeScreen", "TDRestingApps", remindKey]
