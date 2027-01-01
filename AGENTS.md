@@ -83,8 +83,9 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - The Sources page is `LCSourceManagerAddOn.dylib`, a library of its own: nothing of Tandem can be used in it, and it hands an app's origin over as a dictionary.
   So the updates read a source with `SourceList` (`UpdateRules.swift`), not with LiveContainer's reader.
 - `PhoneLink.swift`: whether WireGuard is on, read from the phone's own addresses (10.7.0.x). Only asked with Wi-Fi: without it the updater goes through Clash Mi.
-- LiveContainer ends the updater 5 seconds after a refresh came back. On mobile data that is the moment it waits for Airplane Mode, so `SideStore.swift` waits
-  10 minutes and until nobody asked again.
+- A renewal nobody sees runs in a process of its own (LiveProcess), which has to end itself: `UpdaterEnd` in `SideStoreClient.swift`, 60 seconds after a refresh, 10 minutes without
+  Wi-Fi (there it waits for Airplane Mode), by the clock on the wall. Up to 4.2.0 it never did: done at 7:00:18, still searching the network at 15:19 (phone's log, 31 December and
+  1 January). LiveContainer's own timer, and ours after it, sat in Tandem, which iOS pauses when the shortcut is over. The log says `the updater closes itself`.
 
 ## Backup (LiveContainerSwiftUI/Backup)
 - `BackupFormat.swift`: the file (a head, then pieces of 1 MB, each packed and locked). `BackupFiles.swift`: which files, and the exchange.

@@ -9,6 +9,7 @@ The top heading is the version the next build ships as (ci/version.sh). One line
 - Test a backup: Settings, Backup. All of it is read, as for restoring, and you see what is in it. Nothing on the iPhone changes.
 - Update waits for a newer updater that is still on its way, instead of opening the old one.
 - Looking for updates goes on when you change the page or leave Tandem for a moment.
+- After the daily renewal the updater closes itself. Until now it stayed open all day and kept searching the network, which cost battery.
 
 ## 4.2.0
 - Backups by themselves: once a week, while you use Tandem, into a folder you pick. No app is closed for it, the last two stay, and every one is read once to be sure that it works. Settings, Backup.
