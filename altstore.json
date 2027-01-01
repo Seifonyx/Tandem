@@ -17,6 +17,16 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "4.4.0",
+          "buildVersion": "4.4.0",
+          "date": "2027-01-01T17:11:29Z",
+          "localizedDescription": "• Your apps update in the morning, right after the daily renewal by Shortcuts, without Tandem being opened. On Wi-Fi only. One that waited untouched for an hour and plays nothing closes for it and opens again when you go back to it.\n• Above your apps Tandem offers once to make a backup every week by itself.\n• Your apps are a grid of icons, like on the Home Screen. Tap to open, hold for everything else. The grid button above lets you move them, and Settings has the number of columns. From LiveContainer.\n• Instead of the grid you can have a list: tap the button at the top right. It can be sorted by name, by when you installed an app, or by when you last opened it. From LiveContainer.\n• An app's settings show its version. From LiveContainer.\n• Apps can reach addresses without https again. From LiveContainer.\n• You choose which pages are at the bottom, in which order, and which one Tandem starts on. From LiveContainer.\n• Tandem says when WireGuard is off, before a renewal or an update fails because of it. Tap Update, switch WireGuard on and come back: the update goes on by itself.\n• Test a backup: Settings, Backup. All of it is read, as for restoring, and you see what is in it. Nothing on the iPhone changes.\n• Update waits for a newer updater that is still on its way, instead of opening the old one.\n• Looking for updates goes on when you change the page or leave Tandem for a moment.\n• After the daily renewal the updater closes itself. Until now it stayed open all day and kept searching the network, which cost battery.\n\nBuild 1046",
+          "downloadURL": "https://github.com/Seifonyx/Tandem/releases/download/v4.4.0/Tandem.ipa",
+          "size": 35537622,
+          "sha256": "fdc5d5104856f14cdccfe8f62635139d789b8fb3741c222083a5e86fa49808da",
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "4.2.0",
           "buildVersion": "4.2.0",
           "date": "2026-12-31T13:58:59Z",
