@@ -155,7 +155,7 @@ trap 'kill $SERVER 2>/dev/null' EXIT
 step "switching on a simulator"
 rm -rf "$RES/tests.xcresult"
 only=; [ "$MODE" = sites ] && only=-only-testing:StageHarnessUITests/WebsiteTests
-[ "$MODE" = apps ] && only="-only-testing:StageHarnessUITests/AppListTests/testItGrowsAndGoes -test-iterations 6"
+[ "$MODE" = apps ] && only="-only-testing:StageHarnessUITests/AppListTests/testWay1 -only-testing:StageHarnessUITests/AppListTests/testWay2 -only-testing:StageHarnessUITests/AppListTests/testWay3 -test-iterations 3"
 limit 1200 xcodebuild test-without-building $only -xctestrun "$(ls build/sim/Build/Products/*.xctestrun | head -1)" -destination "id=$SIM" \
     -resultBundlePath "$RES/tests.xcresult" -parallel-testing-enabled NO -test-timeouts-enabled YES \
     -default-test-execution-time-allowance 90 -maximum-test-execution-time-allowance 120 \
@@ -169,7 +169,7 @@ grep -E "error: " "$RES/uitest-log.txt" | awk '!seen[$0]++' | cut -c1-400 | head
 # what the website app wrote down itself
 cp "$(xcrun simctl get_app_container "$SIM" io.github.seifonyx.tandem.site data)/Library/Application Support/TandemWebsite/log.txt" "$RES/website-log.txt" 2>/dev/null
 grep -E "last picture|extensions: |back after|advertisement|clear sheet|came to no click" "$RES/website-log.txt" | tail -12
-if [ $verdict != PASS ]; then
+if [ $verdict != PASS ] && [ "$MODE" != apps ]; then
     tail -25 "$RES/uitest-log.txt"
     echo "--- the website app's log"; grep -E "extension|ad blocker" "$RES/website-log.txt" | cut -c1-900 | tail -40
 fi
@@ -177,7 +177,10 @@ fi
 limit 60 xcrun xcresulttool export attachments --path "$RES/tests.xcresult" --output-path "$OUT/shots" >/dev/null 2>&1
 rm -rf "$RES/tests.xcresult"
 if [ "$MODE" = apps ]; then
-    grep "^apps: " "$RES/uitest-log.txt" | tail -8
+    grep "^apps: " "$RES/uitest-log.txt" | tail -4
+    DOC=$(xcrun simctl get_app_container "$SIM" io.github.seifonyx.stageharness data)/Documents
+    # the last three changes of each way
+    for w in 1 2 3; do tail -12 "$DOC/above-$w.txt" | paste -sd ' ' - | perl -pe 's/ way/\nway/g'; done
     # one picture in the log itself, where it can be read without fetching a file
     python3 - "$OUT/shots" <<'PY'
 import base64, json, os, subprocess, sys

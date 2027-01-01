@@ -49,6 +49,7 @@ final class AboveApps {
         host.rootView = AboveAppsContent { [weak self] in self?.showProblem($0) }
         let wanted = host.sizeThatFits(in: CGSize(width: collection.bounds.width, height: .greatestFiniteMagnitude)).height.rounded(.up)
         guard wanted.isFinite, wanted != height else { return }
+        if way > 0 { return tried(wanted, collection, layout) }
         // the grid keeps the apps where they are, so what is new would be above the top of the screen. Someone who is down among the apps isn't moved
         let place = collection.contentOffset.y, isSeen = place < max(height, 1) - collection.adjustedContentInset.top
         height = wanted
@@ -65,6 +66,72 @@ final class AboveApps {
         // the title bar may have changed its height with it
         DispatchQueue.main.async { [weak self] in self?.stay(at: place) }
     }
+
+    // --- only for the trial [apps], taken out again afterwards
+    private let way = UserDefaults.standard.integer(forKey: "way")
+    private var turns = 0
+
+    private func tried(_ wanted: CGFloat, _ collection: UICollectionView, _ layout: UICollectionViewCompositionalLayout) {
+        let place = collection.contentOffset.y, before = height, inset = collection.adjustedContentInset.top
+        height = wanted
+        note("way \(way): \(Int(before)) to \(Int(wanted)), offset \(Int(place)), inset \(Int(inset))")
+        if way == 3 {
+            // its own place above the content, which the layout knows nothing of
+            let isSeen = place < max(before, 1) - inset
+            if host.view.superview !== collection { collection.addSubview(host.view) }
+            host.view.autoresizingMask = [.flexibleWidth]
+            host.view.isHidden = wanted == 0
+            host.view.frame = CGRect(x: 0, y: -wanted, width: collection.bounds.width, height: wanted)
+            collection.contentInset.top = wanted
+            if isSeen { collection.contentOffset.y = place - (wanted - before) }
+            return later()
+        }
+        let isSeen = place < max(before, 1) - inset
+        if way == 1, isSeen, wanted < before { collection.contentOffset.y = place + before - wanted }
+        let configuration = layout.configuration
+        configuration.boundarySupplementaryItems.removeAll { $0.elementKind == Self.kind }
+        if wanted > 0 {
+            configuration.boundarySupplementaryItems.append(NSCollectionLayoutBoundarySupplementaryItem(
+                layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(wanted)), elementKind: Self.kind, alignment: .top))
+        }
+        layout.configuration = configuration
+        if isSeen, way == 1 {
+            collection.layoutIfNeeded()
+            stay(at: place)
+        }
+        if isSeen, way == 2 {
+            turns = 20
+            hold(place)
+        }
+        later()
+    }
+
+    private func hold(_ place: CGFloat) {
+        guard turns > 0 else { return }
+        turns -= 1
+        stay(at: place)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 16_000_000)
+            self?.hold(place)
+        }
+    }
+
+    private func later() {
+        for wait in [0.0, 0.1, 1.0] {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+                guard let self, let collection = self.collection else { return }
+                self.note("   after \(wait): offset \(Int(collection.contentOffset.y)), inset \(Int(collection.adjustedContentInset.top)), content \(Int(collection.contentSize.height))")
+            }
+        }
+    }
+
+    private func note(_ text: String) {
+        let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("above-\(way).txt")
+        let all = ((try? String(contentsOf: file, encoding: .utf8)) ?? "") + text + "\n"
+        try? all.write(to: file, atomically: true, encoding: .utf8)
+    }
+    // ---
 
     private func stay(at place: CGFloat) {
         guard let collection, !collection.isTracking, !collection.isDecelerating, abs(collection.contentOffset.y - place) > 0.5 else { return }
