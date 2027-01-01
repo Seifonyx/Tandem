@@ -84,7 +84,7 @@ apps open at once, each full screen, with switching the apps never notice; and a
   restart after an update goes back to the list instead, where opening it signs it.
 
 - The apps are LiveContainer's UIKit grid since 4.3 (`LCAppListViewController`, `LCAppGrid`). Tandem's parts in it: `AboveApps.swift` holds `UpdatesSection` in
-  a view above the grid and tells the layout its height, `WebsiteInstall.swift` is the + for websites. The hooks in LiveContainer's files are a line or two each.
+  a place of its own above the grid's content (`contentInset`, as a refresh control does; inside the grid's layout the page jumped by its height), `WebsiteInstall.swift` is the + for websites. The hooks in LiveContainer's files are a line or two each.
 - The Sources page is `LCSourceManagerAddOn.dylib`, a library of its own: nothing of Tandem can be used in it, and it hands an app's origin over as a dictionary.
   So the updates read a source with `SourceList` (`UpdateRules.swift`), not with LiveContainer's reader.
 - `PhoneLink.swift`: whether WireGuard is on, read from the phone's own addresses (10.7.0.x). Only asked with Wi-Fi: without it the updater goes through Clash Mi.
@@ -188,7 +188,8 @@ apps open at once, each full screen, with switching the apps never notice; and a
 - GitHub has refused Tandem's Actions since 26 December 2026 ("Actions has been disabled for this repository"). Until that ends,
   Codemagic builds it: `codemagic.yaml` runs `ci/codemagic.sh`, which is `ci/ci.sh` without the check runs. Started by hand on
   codemagic.io (250 free minutes a month, billing stays off); its log ends with the PASS/FAIL lines, and `Tandem.ipa` and
-  `results.zip` are its artifacts. `[sites]` in the last commit's message tries only the website app, for finding a fault cheaply. It has no GitHub token, so it publishes nothing.
+  `results.zip` are its artifacts. `[sites]` in the last commit's message tries only the website app, `[apps]` only the list of apps (with a picture in the log),
+  for finding a fault cheaply. In use again since 1 January 2027, when its minutes began anew; a full run took 29 minutes that day. It has no GitHub token, so it publishes nothing.
 - Bitrise is the second one since 30 December 2026: `bitrise.yml`, the same `ci/codemagic.sh`. Without a card it is 6 builds in all, and one that was
   cancelled counts too. One at a time: a second one started beside a running one was thrown away ("credits exhausted"). The 6 were used up on 30 December 2026. Pay-As-You-Go stays off.
 - CircleCI is the third one, and the one to use: `.circleci/config.yml`, 30,000 free credits a month (the next one begins on 30 January 2027) at 200 a minute, so 150 minutes, no card. It has
@@ -198,6 +199,7 @@ apps open at once, each full screen, with switching the apps never notice; and a
   Xcode 26.6; `ci/appcircle.sh`, not tried yet), Azure Pipelines (1,800 minutes, but only with an Azure subscription). Cirrus CI has closed.
 - Tests: `ci/tests/main.swift` (rules) and `ci/harness` (the real Stage code over stand-in apps, driven by touches; from 4.3 on also the real list of apps).
   An app really running inside Tandem can only be tested on the phone.
+- The website app's tests run on a simulator of their own beside the others (`part` in `ci/ci.sh`).
 - Why an app ended on the phone: `pymobiledevice3 crash ls --mobdev2`, then the `LiveProcess-….ips` of that minute.
 
 ## Slate, the owner's keyboard, goes into every .ipa that is installed or released

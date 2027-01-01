@@ -55,17 +55,6 @@ final class AppListTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(title.frame.minY, bar.frame.maxY - 1, line: line)
     }
 
-    private func again(_ way: String) {
-        app.terminate()
-        app.launchArguments = ["-apps", "-way", way]
-        app.launch()
-        XCTAssertTrue(icon("More").waitForExistence(timeout: 10))
-        testItGrowsAndGoes()
-    }
-    func testWay1() { again("1") }
-    func testWay2() { again("2") }
-    func testWay3() { again("3") }
-
     func testItGrowsAndGoes() {
         fits(1)
         picture("apps 1 row")

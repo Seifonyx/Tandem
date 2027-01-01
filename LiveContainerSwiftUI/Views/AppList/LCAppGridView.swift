@@ -30,7 +30,7 @@ final class LCAppGrid: NSObject, UICollectionViewDataSource, UICollectionViewDel
             self?.section(index, environment: environment)
         }, configuration: configuration)
         collection.collectionViewLayout = layout
-        above.attach(to: collection, layout) { [weak self] in self?.controller?.showError($0) }
+        above.attach(to: collection) { [weak self] in self?.controller?.showError($0) }
         collection.register(LCAppIconCell.self, forCellWithReuseIdentifier: "icon")
         collection.register(LCAppListCell.self, forCellWithReuseIdentifier: "row")
         collection.register(LCAppSkeletonCell.self, forCellWithReuseIdentifier: "skeleton")
@@ -133,7 +133,6 @@ final class LCAppGrid: NSObject, UICollectionViewDataSource, UICollectionViewDel
 
     func collectionView(_ collectionView: UICollectionView, viewForSupplementaryElementOfKind kind: String,
                         at indexPath: IndexPath) -> UICollectionReusableView {
-        if kind == AboveApps.kind { return above.view(in: collectionView, at: indexPath) }
         let view = collectionView.dequeueReusableSupplementaryView(ofKind: kind, withReuseIdentifier: kind, for: indexPath) as! LCAppGridLabel
         if kind == UICollectionView.elementKindSectionHeader {
             view.configure("lc.appList.hiddenApps".loc, header: true)
