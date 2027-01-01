@@ -16,7 +16,24 @@ final class AppListTests: XCTestCase {
     override func tearDown() { XCUIDevice.shared.orientation = .portrait }
 
     private func icon(_ name: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch }
-    private var top: CGFloat { icon("More").frame.minY }
+
+    /// Where the apps begin. They may be gone for a moment while they are drawn anew, but not longer.
+    private var top: CGFloat {
+        let from = Date()
+        while true {
+            if let more = try? icon("More").snapshot() {
+                let gone = Date().timeIntervalSince(from)
+                if gone > 1 { print("apps: looked for More for \(String(format: "%.1f", gone)) s") }
+                return more.frame.minY
+            }
+            if Date().timeIntervalSince(from) > 4 { break }
+            usleep(50_000)
+        }
+        picture("apps without More")
+        let seen = app.staticTexts.allElementsBoundByIndex.prefix(14).map { "\($0.label.prefix(14)) \(Int($0.frame.minY))" }
+        XCTFail("the apps are gone; there is: \(seen.joined(separator: ", "))")
+        return .nan
+    }
 
     private func picture(_ name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())

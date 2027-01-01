@@ -2,6 +2,7 @@
 # Builds Tandem and tests it on one Mac.
 #     bash ci/ci.sh yes   the rules, the iPhone build (Tandem.ipa) and the switching itself on a simulator
 #     bash ci/ci.sh sites the rules and the website app on a simulator only, to find out why a test of it fails
+#     bash ci/ci.sh apps  the rules and one test of the list of apps, 6 times, for a fault that comes and goes
 #     bash ci/ci.sh no    the rules and the iPhone build (tested already, or [quick])
 # Each check prints "<name> checks: X of Y right -- PASS" (or FAIL); those lines, and any build errors, go to
 # build/out/results/summary.txt. Exits 1 if anything failed.
@@ -55,7 +56,7 @@ for f in files:
     if f in seen and os.path.isfile(f): os.utime(f, (seen[f], seen[f]))'
 
 # 3. The iPhone build, the way LiveContainer makes its own .ipa.
-if [ "$MODE" != sites ]; then
+if [ "$MODE" != sites ] && [ "$MODE" != apps ]; then
 step "iPhone build"
 t0=$(date +%s)
 PB=/usr/libexec/PlistBuddy
@@ -107,7 +108,7 @@ rm -rf build/Tandem.xcarchive build/pack
 # what doesn't build isn't tried either: the free minutes are few
 [ "$MODE" = yes ] && [ -f "$OUT/Tandem.ipa" ] || finish
 else
-    say "only the websites were tried: nothing here may be published"
+    say "only the $MODE were tried: nothing here may be published"
 fi
 
 # 4. The switching on a simulator: Tandem's own code, moved by real drags and taps.
@@ -144,9 +145,9 @@ limit 30 xcrun simctl uninstall "$SIM" io.github.seifonyx.stageharness 2>/dev/nu
 limit 30 xcrun simctl uninstall "$SIM" io.github.seifonyx.tandem.site 2>/dev/null
 limit 60 xcrun simctl install "$SIM" "$(ls -d build/sim/Build/Products/*-iphonesimulator/Website.app | head -1)"
 # the website the website app opens, with a short film in pieces, as sites send it
-limit 120 xcrun swift ci/harness/film.swift ci/harness/Site/film.mp4 > "$RES/film.txt" 2>&1 || say "film checks: 0 of 1 right -- FAIL ($(tail -1 "$RES/film.txt" | cut -c1-200))"
+[ "$MODE" = apps ] || limit 120 xcrun swift ci/harness/film.swift ci/harness/Site/film.mp4 > "$RES/film.txt" 2>&1 || say "film checks: 0 of 1 right -- FAIL ($(tail -1 "$RES/film.txt" | cut -c1-200))"
 # the two extensions Tandem suggests and the real list of ads, for the test that opens a website with them
-sh ci/harness/extensions.sh build/extensions > "$RES/extensions.txt" 2>&1 || say "  the real extensions could not be downloaded, so they were not tried"
+[ "$MODE" = apps ] || sh ci/harness/extensions.sh build/extensions > "$RES/extensions.txt" 2>&1 || say "  the real extensions could not be downloaded, so they were not tried"
 python3 -m http.server 8765 --directory ci/harness/Site > "$RES/site-server.txt" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT
@@ -154,6 +155,7 @@ trap 'kill $SERVER 2>/dev/null' EXIT
 step "switching on a simulator"
 rm -rf "$RES/tests.xcresult"
 only=; [ "$MODE" = sites ] && only=-only-testing:StageHarnessUITests/WebsiteTests
+[ "$MODE" = apps ] && only="-only-testing:StageHarnessUITests/AppListTests/testItGrowsAndGoes -test-iterations 6"
 limit 1200 xcodebuild test-without-building $only -xctestrun "$(ls build/sim/Build/Products/*.xctestrun | head -1)" -destination "id=$SIM" \
     -resultBundlePath "$RES/tests.xcresult" -parallel-testing-enabled NO -test-timeouts-enabled YES \
     -default-test-execution-time-allowance 90 -maximum-test-execution-time-allowance 120 \
@@ -174,4 +176,19 @@ fi
 # the pictures the tests took
 limit 60 xcrun xcresulttool export attachments --path "$RES/tests.xcresult" --output-path "$OUT/shots" >/dev/null 2>&1
 rm -rf "$RES/tests.xcresult"
+if [ "$MODE" = apps ]; then
+    grep "^apps: " "$RES/uitest-log.txt" | tail -8
+    # one picture in the log itself, where it can be read without fetching a file
+    python3 - "$OUT/shots" <<'PY'
+import base64, json, os, subprocess, sys
+folder = sys.argv[1]
+try: tests = json.load(open(os.path.join(folder, "manifest.json"), encoding="utf-8"))
+except (OSError, ValueError): sys.exit("no pictures")
+all = [a for t in tests for a in t.get("attachments", []) if a.get("exportedFileName", "").lower().endswith((".png", ".jpg", ".jpeg", ".heic"))]
+wrong = [a for a in all if a.get("isAssociatedWithFailure") or "without More" in a.get("suggestedHumanReadableName", "")]
+for a in (wrong or all)[:2]:
+    subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "40", "-Z", "700", os.path.join(folder, a["exportedFileName"]), "--out", "/tmp/one.jpg"], capture_output=True, timeout=30)
+    print("PICTURE", a.get("suggestedHumanReadableName", "?").replace(" ", "_"), base64.b64encode(open("/tmp/one.jpg", "rb").read()).decode())
+PY
+fi
 finish

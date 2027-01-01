@@ -69,6 +69,8 @@ final class AboveApps {
     private func stay(at place: CGFloat) {
         guard let collection, !collection.isTracking, !collection.isDecelerating, abs(collection.contentOffset.y - place) > 0.5 else { return }
         collection.contentOffset.y = place
+        // the apps of this place, before anything is drawn
+        collection.layoutIfNeeded()
     }
 
     func view(in collection: UICollectionView, at place: IndexPath) -> UICollectionReusableView {
