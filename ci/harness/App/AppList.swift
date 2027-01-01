@@ -147,6 +147,7 @@ extension LCAppListViewController {
     func promptForLink(_ link: String = "") async {}
     func askForWebsite() {}
     func showHelp() {}
+    func openSettings(_ model: LCAppModel) {}
     func showError(_ message: String) {
         let alert = UIAlertController(title: message, message: nil, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default))
